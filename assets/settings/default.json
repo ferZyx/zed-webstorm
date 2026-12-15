@@ -1166,12 +1166,18 @@
     //
     // Choices: project_diff, file_diff, view_file
     // Default: project_diff
-    "entry_primary_click_action": "project_diff",
+    // [zed-webstorm] клик по файлу — дифф этого файла, как превью диффа в окне Commit WebStorm
+    "entry_primary_click_action": "file_diff",
     // Whether the commit message editor is shown in the git panel by default.
     //
     // Choices: expanded, collapsed
     // Default: expanded
     "commit_editor": "expanded",
+    // [zed-webstorm] Whether to show the Changes / History tabs at the top of the git panel.
+    // When false, the panel always shows changes only, like the Commit tool window in WebStorm.
+    //
+    // Default: false
+    "show_history_tab": false,
   },
   "agent": {
     // Whether the inline assistant should use streaming tools, when available

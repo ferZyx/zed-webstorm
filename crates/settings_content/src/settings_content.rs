@@ -832,6 +832,12 @@ pub struct GitPanelSettingsContent {
     ///
     /// Default: expanded
     pub commit_editor: Option<GitPanelCommitEditor>,
+
+    /// [zed-webstorm] Показывать ли вкладки Changes / History вверху git panel.
+    /// При `false` панель всегда в режиме Changes, как окно Commit в WebStorm.
+    ///
+    /// Default: true (в ассетах форка — false)
+    pub show_history_tab: Option<bool>,
 }
 
 #[with_fallible_options]

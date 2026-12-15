@@ -1,4 +1,6 @@
 mod branch_mode;
+// [zed-webstorm] поведение и тулбар окна Commit как в WebStorm
+mod webstorm;
 
 use git_ui_core::askpass_modal::AskPassModal;
 pub(crate) use git_ui_core::notifications::{open_output, show_error_toast};
@@ -1311,6 +1313,8 @@ pub struct GitPanel {
     collapsed_sections: HashSet<Section>,
     view_mode: GitPanelViewMode,
     tree_expanded_dirs: HashMap<TreeKey, bool>,
+    /// [zed-webstorm] Solo-дифф, открываемый одиночным кликом (превью); его дожидается двойной клик.
+    pending_solo_diff_preview: Option<webstorm::PendingSoloDiffPreview>,
     projected_entries_by_path: HashMap<RepoPath, SmallVec<[ProjectedChangeEntry; 2]>>,
     single_staged_entry: Option<GitStatusEntry>,
     single_tracked_entry: Option<GitStatusEntry>,
@@ -1580,6 +1584,10 @@ impl GitPanel {
                 let commit_editor = settings.commit_editor;
                 let date_style = settings.date_style;
                 let date_format = ProjectSettings::get_global(cx).git.date_format.clone();
+                // [zed-webstorm] вкладку History выключили в настройках — возвращаемся в Changes
+                if !settings.show_history_tab && this.active_tab == GitPanelTab::History {
+                    this.set_active_tab(GitPanelTab::Changes, window, cx);
+                }
                 // Changing the setting is an explicit request, so it wins over
                 // whatever this workspace last persisted.
                 if commit_editor != was_commit_editor {
@@ -1760,6 +1768,8 @@ impl GitPanel {
                 collapsed_sections: HashSet::default(),
                 view_mode: GitPanelViewMode::from_settings(cx),
                 tree_expanded_dirs: HashMap::default(),
+                // [zed-webstorm]
+                pending_solo_diff_preview: None,
                 projected_entries_by_path: HashMap::default(),
                 focus_handle,
                 fs,
@@ -3192,7 +3202,8 @@ impl GitPanel {
             (GitPanelClickBehavior::ProjectDiff, false) => GitPanelClickBehavior::ProjectDiff,
             (GitPanelClickBehavior::ProjectDiff, true) => GitPanelClickBehavior::FileDiff,
             (GitPanelClickBehavior::FileDiff, false) => GitPanelClickBehavior::FileDiff,
-            (GitPanelClickBehavior::FileDiff, true) => GitPanelClickBehavior::ProjectDiff,
+            // [zed-webstorm] двойной клик при file_diff — тот же дифф файла, но в постоянной вкладке
+            (GitPanelClickBehavior::FileDiff, true) => GitPanelClickBehavior::FileDiff,
             (GitPanelClickBehavior::ViewFile, false) => GitPanelClickBehavior::ViewFile,
             (GitPanelClickBehavior::ViewFile, true) => GitPanelClickBehavior::ProjectDiff,
         };
@@ -3202,7 +3213,8 @@ impl GitPanel {
                 self.focus_handle.focus(window, cx);
             }
             GitPanelClickBehavior::FileDiff => {
-                self.open_solo_diff(&Default::default(), window, cx);
+                // [zed-webstorm] одиночный клик — превью-вкладка, двойной — постоянная
+                self.open_solo_diff_on_click(secondary, window, cx);
             }
             GitPanelClickBehavior::ViewFile => {
                 self.view_file(&Default::default(), window, cx);
@@ -8122,6 +8134,10 @@ impl GitPanel {
         if self.active_tab == tab {
             return;
         }
+        // [zed-webstorm] без вкладки History панель всегда остаётся в режиме Changes
+        if tab == GitPanelTab::History && !GitPanelSettings::get_global(cx).show_history_tab {
+            return;
+        }
         self.active_tab = tab;
         self.activation_focus_handle(cx).focus(window, cx);
         match tab {
@@ -10257,16 +10273,25 @@ impl Render for GitPanel {
             .on_action(cx.listener(Self::reset_font_size))
             .on_action(cx.listener(Self::activate_changes_tab))
             .on_action(cx.listener(Self::activate_history_tab))
+            // [zed-webstorm] действия тулбара над деревом изменений
+            .on_action(cx.listener(Self::refresh_changes))
+            .on_action(cx.listener(Self::expand_all_directories))
+            .on_action(cx.listener(Self::collapse_all_directories))
             .size_full()
             .overflow_hidden()
             .bg(cx.theme().colors().panel_background)
             .child(
                 v_flex()
                     .size_full()
-                    .child(self.render_tab_bar(cx))
+                    // [zed-webstorm] вкладки Changes / History только при `git_panel.show_history_tab`
+                    .when(GitPanelSettings::get_global(cx).show_history_tab, |this| {
+                        this.child(self.render_tab_bar(cx))
+                    })
                     .map(|this| match self.active_tab {
                         GitPanelTab::Changes => this
                             .children(self.render_changes_header(window, cx))
+                            // [zed-webstorm] тулбар Refresh / Rollback / Expand All / Collapse All
+                            .children(self.render_webstorm_changes_toolbar(can_stage_rows, cx))
                             .when(!self.commit_editor_layout.is_expanded(), |this| {
                                 this.map(|this| {
                                     if let Some(repo) = self.active_repository.clone()

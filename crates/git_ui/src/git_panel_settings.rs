@@ -35,6 +35,8 @@ pub struct GitPanelSettings {
     pub commit_title_max_length: usize,
     pub entry_primary_click_action: GitPanelClickBehavior,
     pub commit_editor: GitPanelCommitEditor,
+    /// [zed-webstorm] Показывать ли вкладки Changes / History (иначе — только Changes).
+    pub show_history_tab: bool,
 }
 
 #[derive(Default)]
@@ -86,6 +88,8 @@ impl Settings for GitPanelSettings {
             commit_title_max_length: git_panel.commit_title_max_length.unwrap(),
             entry_primary_click_action: git_panel.entry_primary_click_action.unwrap(),
             commit_editor: git_panel.commit_editor.unwrap(),
+            // [zed-webstorm] если ключа нет в ассетах — поведение upstream (вкладки есть)
+            show_history_tab: git_panel.show_history_tab.unwrap_or(true),
         }
     }
 }
