@@ -1,3 +1,11 @@
+<!-- [zed-webstorm] Блок форка. При rebase сохранять как есть; всё ниже блока — upstream-файл без изменений. -->
+# Форк zed-webstorm
+
+Это приватный форк Zed. Сначала прочитай правила форка — `AGENTS.zed-webstorm.md` (строка ниже импортирует его в Claude Code, Gemini CLI и Qwen Code; остальным агентам — открыть файл до начала работы). Где правила форка расходятся с upstream-правилами ниже, действуют правила форка.
+
+@AGENTS.zed-webstorm.md
+<!-- [zed-webstorm] Конец блока форка. -->
+
 # Rust coding guidelines
 
 * Prioritize code correctness and clarity. Speed and efficiency are secondary priorities unless otherwise specified.

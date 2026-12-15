@@ -62,3 +62,12 @@ crates/docs_preprocessor/actions.json
 
 .local*
 .cache
+
+# [zed-webstorm] Локальные файлы агентов форка (шаблоны *.example лежат в git)
+/temp/
+/.mcp.json
+/.codex/config.toml
+/CLAUDE.local.md
+/.claude/worktrees/
+/.claude/scheduled_tasks.lock
+**/PASSWORDS.md

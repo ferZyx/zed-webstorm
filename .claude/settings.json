@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "deny": [
+      "mcp__zed-serena-mcp__initial_instructions",
+      "mcp__zed-serena-mcp__onboarding"
+    ]
+  },
+  "enabledPlugins": {
+    "serena@claude-plugins-official": false
+  }
+}

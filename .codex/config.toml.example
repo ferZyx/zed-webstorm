@@ -1,0 +1,9 @@
+# Шаблон .codex/config.toml для Codex (сам config.toml в .gitignore).
+# Скопировать в .codex/config.toml и заменить <WORKSPACE> на абсолютный путь клона форка.
+# Порт 9139 — Serena с контекстом codex; Claude Code использует 9141 (.mcp.json.example).
+[mcp_servers.zed_serena_mcp]
+enabled = true
+command = "<WORKSPACE>/.claude/mcp/start-shared-serena.sh"
+args = ["--stdio-bridge", "--project", "<WORKSPACE>", "--port", "9139", "--context", "codex", "--idle-timeout", "1800"]
+startup_timeout_sec = 40
+tool_timeout_sec = 120
