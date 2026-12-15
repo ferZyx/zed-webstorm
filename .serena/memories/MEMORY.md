@@ -10,6 +10,7 @@
 
 ## Справка
 
+- [github-push-ssh](github-push-ssh.md) — push только по SSH: HTTPS через gh отклоняется из-за workflows
 - [serena-setup](serena-setup.md) — лаунчер, порты 9139/9141, rust-analyzer гоняет build-скрипты на старте
 
 ## Feedback
