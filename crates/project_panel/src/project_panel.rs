@@ -1,4 +1,6 @@
 pub mod project_panel_settings;
+// [zed-webstorm] шапка панели с кнопками как в WebStorm
+mod project_panel_header;
 mod undo;
 mod utils;
 
@@ -512,6 +514,8 @@ impl FoldedAncestors {
 
 pub fn init(cx: &mut App) {
     cx.observe_new(|workspace: &mut Workspace, _, _| {
+        // [zed-webstorm] действие SelectOpenedFile (кнопка-прицел в шапке)
+        project_panel_header::register(workspace);
         workspace.register_action(|workspace, _: &ToggleFocus, window, cx| {
             workspace.toggle_panel_focus::<ProjectPanel>(window, cx);
         });
@@ -7579,7 +7583,8 @@ impl Render for ProjectPanel {
         let is_collab = project.is_via_collab();
         let is_local = project.is_local();
 
-        if has_worktree {
+        // [zed-webstorm] результат оборачивается шапкой с кнопками (project_panel_header.rs)
+        let content = if has_worktree {
             let item_count = self
                 .state
                 .visible_entries
@@ -8225,7 +8230,9 @@ impl Render for ProjectPanel {
                         ))
                     })
                 })
-        }
+        };
+        // [zed-webstorm] шапка «Project» с кнопками над деревом
+        self.wrap_with_webstorm_header(content, has_worktree, cx)
     }
 }
 
