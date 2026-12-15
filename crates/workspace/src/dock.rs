@@ -380,6 +380,8 @@ struct PanelEntry {
 
 pub struct PanelButtons {
     dock: Entity<Dock>,
+    /// [zed-webstorm] Рисовать кнопки столбиком (для боковой полоски как в JetBrains).
+    vertical: bool,
     _settings_subscription: Subscription,
 }
 
@@ -1374,8 +1376,16 @@ impl PanelButtons {
         let settings_subscription = cx.observe_global::<SettingsStore>(|_, cx| cx.notify());
         Self {
             dock,
+            vertical: false,
             _settings_subscription: settings_subscription,
         }
+    }
+
+    /// [zed-webstorm] Кнопки панелей столбиком — для боковой полоски (tool window stripe).
+    pub fn new_vertical(dock: Entity<Dock>, cx: &mut Context<Self>) -> Self {
+        let mut this = Self::new(dock, cx);
+        this.vertical = true;
+        this
     }
 }
 
@@ -1386,7 +1396,13 @@ impl Render for PanelButtons {
         let is_open = dock.is_open;
         let dock_position = dock.position;
 
+        let vertical = self.vertical;
         let (menu_anchor, menu_attach) = match dock.position {
+            // [zed-webstorm] у вертикальной полоски меню выпадает вбок
+            DockPosition::Left | DockPosition::Bottom if vertical => {
+                (Anchor::TopLeft, Anchor::TopRight)
+            }
+            DockPosition::Right if vertical => (Anchor::TopRight, Anchor::TopLeft),
             DockPosition::Left => (Anchor::BottomLeft, Anchor::TopLeft),
             DockPosition::Bottom | DockPosition::Right => (Anchor::BottomRight, Anchor::TopRight),
         };
@@ -1526,7 +1542,13 @@ impl Render for PanelButtons {
                             // Include active state in element ID to invalidate the cached
                             // tooltip when panel state changes (e.g., via keyboard shortcut)
                             let button = IconButton::new((name, is_active_button as u64), icon)
-                                .icon_size(IconSize::Small)
+                                // [zed-webstorm] в боковой полоске иконки крупнее, как в JetBrains
+                                .icon_size(if vertical {
+                                    IconSize::Medium
+                                } else {
+                                    IconSize::Small
+                                })
+                                .when(vertical, |this| this.size(ButtonSize::Large))
                                 .toggle_state(is_active_button)
                                 .tab_index(0isize)
                                 .aria_label(icon_tooltip)
@@ -1555,8 +1577,13 @@ impl Render for PanelButtons {
             })
             .collect();
 
-        if dock_position == DockPosition::Right {
+        if dock_position == DockPosition::Right && !vertical {
             buttons.reverse();
+        }
+
+        // [zed-webstorm] вертикальный режим: просто столбик кнопок без разделителей
+        if vertical {
+            return v_flex().gap_1().items_center().children(buttons).into_any_element();
         }
 
         let has_buttons = !buttons.is_empty();
@@ -1573,6 +1600,74 @@ impl Render for PanelButtons {
             .when(has_buttons && dock.position == DockPosition::Left, |this| {
                 this.child(Divider::vertical().color(DividerColor::Border))
             })
+            .into_any_element()
+    }
+}
+
+/// [zed-webstorm] Боковая полоска кнопок панелей (tool window stripe), как в JetBrains IDE.
+///
+/// Левая полоска: сверху кнопки левой панели (Project, Commit…), снизу — кнопки нижней
+/// панели (Terminal…). Правая полоска: кнопки правой панели.
+pub struct ToolWindowStripe {
+    position: DockPosition,
+    top: Entity<PanelButtons>,
+    bottom: Option<Entity<PanelButtons>>,
+}
+
+impl ToolWindowStripe {
+    /// Создаёт полоску. `top_dock` — панель, чьи кнопки идут сверху,
+    /// `bottom_dock` — панель, чьи кнопки прижаты к низу полоски (необязательно).
+    pub fn new(
+        position: DockPosition,
+        top_dock: Entity<Dock>,
+        bottom_dock: Option<Entity<Dock>>,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let top = cx.new(|cx| PanelButtons::new_vertical(top_dock, cx));
+        let bottom = bottom_dock.map(|dock| cx.new(|cx| PanelButtons::new_vertical(dock, cx)));
+        Self {
+            position,
+            top,
+            bottom,
+        }
+    }
+
+    /// Есть ли у полоски хоть одна панель — пустую полоску не рисуем.
+    fn has_panels(&self, cx: &App) -> bool {
+        let has = |buttons: &Entity<PanelButtons>| {
+            !buttons.read(cx).dock.read(cx).panel_entries.is_empty()
+        };
+        has(&self.top) || self.bottom.as_ref().is_some_and(has)
+    }
+}
+
+impl Render for ToolWindowStripe {
+    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if !self.has_panels(cx) {
+            return div().into_any_element();
+        }
+        let colors = cx.theme().colors();
+        v_flex()
+            .id(match self.position {
+                DockPosition::Right => "tool-window-stripe-right",
+                _ => "tool-window-stripe-left",
+            })
+            .h_full()
+            .flex_none()
+            .py_1()
+            .px_0p5()
+            .items_center()
+            .bg(colors.status_bar_background)
+            .border_color(colors.border)
+            .map(|this| match self.position {
+                DockPosition::Right => this.border_l_1(),
+                _ => this.border_r_1(),
+            })
+            .child(self.top.clone())
+            // Распорка: кнопки нижней панели прижимаются к низу полоски
+            .child(div().flex_1())
+            .children(self.bottom.clone())
+            .into_any_element()
     }
 }
 

@@ -48,7 +48,7 @@ use client::{
     proto::{self, ErrorCode, PanelId, PeerId},
 };
 use collections::{HashMap, HashSet, TypeIdHashMap, hash_map};
-use dock::{Dock, DockPosition, PanelButtons, PanelHandle, RESIZE_HANDLE_SIZE};
+use dock::{Dock, DockPosition, PanelHandle, RESIZE_HANDLE_SIZE, ToolWindowStripe};
 use fs::Fs;
 use futures::{
     Future, FutureExt, StreamExt,
@@ -1659,6 +1659,10 @@ pub struct Workspace {
     maximized_pane: Option<WeakEntity<Pane>>,
     center: PaneGroup,
     left_dock: Entity<Dock>,
+    /// [zed-webstorm] Левая боковая полоска кнопок панелей (как в JetBrains).
+    left_tool_window_stripe: Entity<ToolWindowStripe>,
+    /// [zed-webstorm] Правая боковая полоска кнопок панелей.
+    right_tool_window_stripe: Entity<ToolWindowStripe>,
     bottom_dock: Entity<Dock>,
     right_dock: Entity<Dock>,
     panes: Vec<Entity<Pane>>,
@@ -2039,19 +2043,25 @@ impl Workspace {
         let left_dock = Dock::new(DockPosition::Left, modal_layer.clone(), window, cx);
         let bottom_dock = Dock::new(DockPosition::Bottom, modal_layer.clone(), window, cx);
         let right_dock = Dock::new(DockPosition::Right, modal_layer.clone(), window, cx);
-        let left_dock_buttons = cx.new(|cx| PanelButtons::new(left_dock.clone(), cx));
-        let bottom_dock_buttons = cx.new(|cx| PanelButtons::new(bottom_dock.clone(), cx));
-        let right_dock_buttons = cx.new(|cx| PanelButtons::new(right_dock.clone(), cx));
+        // [zed-webstorm] Кнопки панелей живут в боковых полосках, а не в строке состояния:
+        // слева сверху — левая панель, слева снизу — нижняя (терминал), справа — правая.
+        let left_tool_window_stripe = cx.new(|cx| {
+            ToolWindowStripe::new(
+                DockPosition::Left,
+                left_dock.clone(),
+                Some(bottom_dock.clone()),
+                cx,
+            )
+        });
+        let right_tool_window_stripe = cx
+            .new(|cx| ToolWindowStripe::new(DockPosition::Right, right_dock.clone(), None, cx));
         let multi_workspace = window
             .root::<MultiWorkspace>()
             .flatten()
             .map(|mw| mw.downgrade());
         let status_bar = cx.new(|cx| {
-            let mut status_bar = StatusBar::new(&center_pane, multi_workspace.clone(), window, cx);
-            status_bar.add_left_item(left_dock_buttons, window, cx);
-            status_bar.add_right_item(right_dock_buttons, window, cx);
-            status_bar.add_right_item(bottom_dock_buttons, window, cx);
-            status_bar
+            // [zed-webstorm] кнопки панелей перенесены в боковые полоски
+            StatusBar::new(&center_pane, multi_workspace.clone(), window, cx)
         });
 
         let session_id = app_state.session.read(cx).id().to_owned();
@@ -2173,6 +2183,8 @@ impl Workspace {
             notifications: Notifications::default(),
             suppressed_notifications: HashSet::default(),
             left_dock,
+            left_tool_window_stripe,
+            right_tool_window_stripe,
             bottom_dock,
             right_dock,
             _panels_task: None,
@@ -10229,6 +10241,15 @@ impl Render for Workspace {
                     .flex()
                     .flex_col()
                     .child(
+                        // [zed-webstorm] боковые полоски кнопок панелей вокруг рабочей области
+                        div()
+                            .flex()
+                            .flex_row()
+                            .flex_1()
+                            .w_full()
+                            .overflow_hidden()
+                            .child(self.left_tool_window_stripe.clone())
+                            .child(
                         div()
                             .id("workspace")
                             .bg(colors.background)
@@ -10613,6 +10634,8 @@ impl Render for Workspace {
                                 })
                             }))
                             .children(self.render_notifications(window, cx)),
+                            )
+                            .child(self.right_tool_window_stripe.clone()),
                     )
                     .when(self.status_bar_visible(cx), |parent| {
                         parent.child(self.status_bar.clone())
