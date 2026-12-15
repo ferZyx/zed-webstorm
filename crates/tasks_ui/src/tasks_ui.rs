@@ -15,8 +15,11 @@ use tree_sitter::{Query, StreamingIterator as _};
 use workspace::Workspace;
 
 mod modal;
+// [zed-webstorm] тулбар запуска в заголовке окна
+mod run_toolbar;
 
 pub use modal::{Rerun, ShowAttachModal, Spawn, TaskOverrides, TasksModal};
+pub use run_toolbar::RunToolbar;
 
 /// Inserts `new_task` (pretty-printed JSON object text) at the end of the top-level JSON
 /// array in the editor's buffer, creating the array if the buffer has none, and moves the

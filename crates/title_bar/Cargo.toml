@@ -57,6 +57,8 @@ schemars.workspace = true
 serde.workspace = true
 settings.workspace = true
 smallvec.workspace = true
+# [zed-webstorm] тулбар запуска конфигураций в заголовке
+tasks_ui.workspace = true
 telemetry.workspace = true
 theme.workspace = true
 ui.workspace = true

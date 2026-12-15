@@ -228,6 +228,8 @@ pub struct TitleBar {
     update_version: Entity<UpdateVersion>,
     screen_share_popover_handle: PopoverMenuHandle<ContextMenu>,
     _diagnostics_subscription: Option<gpui::Subscription>,
+    /// [zed-webstorm] список run-конфигураций и кнопка ▶, как в JetBrains
+    run_toolbar: Entity<tasks_ui::RunToolbar>,
 }
 
 impl Render for TitleBar {
@@ -399,6 +401,8 @@ impl Render for TitleBar {
                 .pr_1()
                 .gap_1()
                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                // [zed-webstorm] run-конфигурации справа в заголовке, как в WebStorm
+                .child(self.run_toolbar.clone())
                 .child(self.render_call_controls(window, cx))
                 .children(self.render_connection_status(status, cx))
                 .child(self.update_version.clone())
@@ -553,6 +557,7 @@ impl TitleBar {
             update_version,
             screen_share_popover_handle: PopoverMenuHandle::default(),
             _diagnostics_subscription: None,
+            run_toolbar: cx.new(|cx| tasks_ui::RunToolbar::new(workspace, cx)),
         };
 
         this.observe_diagnostics(cx);
