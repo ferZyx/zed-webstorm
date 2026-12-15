@@ -83,6 +83,9 @@ pub enum Color {
     VersionControlModified,
     /// A color used to indicate a warning condition.
     Warning,
+    /// [zed-webstorm] Цвет неотслеживаемого (untracked) файла, как «Unversioned» в JetBrains.
+    /// Берётся из `status.warning` темы (оранжевый), чтобы отличаться от добавленных файлов.
+    Untracked,
 }
 
 impl Color {
@@ -113,6 +116,8 @@ impl Color {
             Color::VersionControlIgnored => cx.theme().colors().version_control_ignored,
             Color::VersionControlModified => cx.theme().colors().version_control_modified,
             Color::Warning => cx.theme().status().warning,
+            // [zed-webstorm] неотслеживаемые файлы — оранжевые, как в WebStorm
+            Color::Untracked => cx.theme().status().warning,
             Color::Custom(color) => *color,
         }
     }

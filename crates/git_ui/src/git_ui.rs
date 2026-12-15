@@ -1382,6 +1382,9 @@ impl RenderOnce for GitStatusIcon {
                 IconName::SquareDot,
                 cx.theme().colors().version_control_modified,
             )
+        } else if status.is_untracked() {
+            // [zed-webstorm] неотслеживаемые файлы отдельным цветом, как в WebStorm
+            (IconName::SquarePlus, cx.theme().status().warning)
         } else {
             (
                 IconName::SquarePlus,

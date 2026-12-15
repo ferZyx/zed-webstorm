@@ -9368,6 +9368,9 @@ impl GitPanel {
         let label_color = if status_style == StatusStyle::LabelColor {
             if has_conflict {
                 Color::VersionControlConflict
+            } else if status.is_untracked() {
+                // [zed-webstorm] неотслеживаемые файлы отдельным цветом, как в WebStorm
+                Color::Untracked
             } else if is_created {
                 Color::VersionControlAdded
             } else if is_modified {

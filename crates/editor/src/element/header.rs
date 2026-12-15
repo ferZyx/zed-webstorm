@@ -1129,6 +1129,9 @@ pub fn file_status_label_color(file_status: Option<FileStatus>) -> Color {
             Color::Modified
         } else if status.is_deleted() {
             Color::Disabled
+        } else if status.is_untracked() {
+            // [zed-webstorm] неотслеживаемые файлы отдельным цветом, как в WebStorm
+            Color::Untracked
         } else if status.is_created() {
             Color::Created
         } else {
