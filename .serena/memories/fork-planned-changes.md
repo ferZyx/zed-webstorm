@@ -8,7 +8,7 @@ metadata:
 
 Реестр всех наших правок поверх upstream. Сделанная правка = коммит в `<базовый тег>..main` + маркеры `[zed-webstorm]` в коде. Правка в файле, куда маркер не поставить (чистый JSON, бинарный ассет), записывается сюда с путём. При переносе на новый тег — сверять с этим списком ([[upstream-rebase-process]]).
 
-## Сделано (состояние на 15.12.2026, база `v1.32.0`)
+## Сделано (состояние на 16.12.2026, база `v1.32.0`)
 
 ### Оранжевые неотслеживаемые файлы — коммит `feat(git): неотслеживаемые файлы оранжевым цветом…`
 
@@ -24,6 +24,43 @@ metadata:
 ### Run-конфигурации в заголовке — коммит `feat(title_bar): список run-конфигураций…`
 
 Выпадающий список + кнопка ▶ на основе Zed tasks: конфигурации = пользовательские задачи из `.zed/tasks.json` проекта и глобального `tasks.json`; ▶ запускает выбранную, «All Tasks…» открывает модалку всех задач. Код целиком в `crates/tasks_ui/src/run_toolbar.rs#RunToolbar`, подключение — `crates/tasks_ui/src/tasks_ui.rs` и `crates/title_bar/src/title_bar.rs` (+ зависимость в `crates/title_bar/Cargo.toml`).
+
+### Git Log в нижней панели — коммит `feat(git_ui): панель Git Log в нижнем доке…`
+
+Панель «Git» нижнего дока, как вкладка Log в WebStorm (⌘9 вешает оркестратор на `git_log_panel::ToggleFocus`). Кнопка — внизу левой полоски (иконка `GitBranch`, тултип «Git»). Слева дерево веток: поиск «Branch or tag», HEAD (Current Branch), Local, Remote (по remote и папкам по `/`); клик по ветке → `LogSource::Branch(ref_name)`, HEAD → `LogSource::Branch("HEAD")`, заголовок Local/Remote → `LogSource::All`. Справа встроен `GitGraph` (поиск, колонки, детали и файлы коммита; клик по файлу открывает CommitView во вкладке). Код целиком в `crates/git_ui/src/git_log_panel.rs#GitLogPanel`; в upstream: `crates/git_ui/src/git_graph.rs#GitGraph.set_log_source` (новый метод), `crates/git_ui/src/git_ui.rs` (mod + init), `crates/zed/src/zed.rs#initialize_panels`.
+
+- Список веток берётся из снапшота `Repository.branch_list` (обновляется по `RepositoryEvent::BranchListChanged`), граф переключается по `GitStoreEvent::ActiveRepositoryChanged`.
+- Позиция панели хранится только в памяти (без настройки), размер по умолчанию 300 px.
+
+### Ветки в заголовке и попап веток — коммит `feat(git_ui): ветки как в WebStorm…`
+
+Как VCS-виджет WebStorm. В заголовке после имени ветки — синяя ↓ (behind) и зелёная ↑ (ahead) с тултипом «N incoming / N outgoing commits»: `crates/title_bar/src/branch_sync_indicator.rs`, подключение в `crates/title_bar/src/title_bar.rs#render_worktree_and_branch`. Попап веток (`git::Branch`, клик по ветке в заголовке): под поиском действия Update Project… (`git::Pull`), Commit… (`git_panel::FocusEditor`), Push… (`git::Push`), New Branch…; у локальных веток стрелки ahead/behind + upstream серым + «›»; «›» или правый клик — подменю ветки (Checkout, New Branch from, Compare, Show Diff, Rebase, Merge, Rename, Delete; для текущей — New Branch from Current, Update, Push, Rename). Код целиком в `crates/git_ui/src/branch_picker/webstorm.rs` (дочерний модуль, видит приватные поля делегата); в `crates/git_ui/src/branch_picker.rs` только точки подключения с маркерами. Git-слой: `GitRepository::merge_branch`/`rebase_onto` (`crates/git/src/repository.rs`, по умолчанию ошибка — Fake не тронут), `Repository::merge_branch`/`rebase_onto` (`crates/project/src/git_store.rs`, для remote-проектов ошибка, proto не тронут).
+
+- Delete/Merge/Rebase — только после подтверждения, без force; ошибки git (конфликты) — штатный `show_error_toast`.
+- BranchDiff умеет только merge-base, поэтому Compare with Current и Show Diff with Working Tree открывают один и тот же дифф.
+
+### Навигация в диффах как в WebStorm — коммит `feat(git_ui): тулбар диффа как в WebStorm…`
+
+Общий тулбар для solo diff (текущие изменения файла) и commit view (коммит из лога): слева ↑ Previous Difference, ↓ Next Difference, ✎ Jump to Source, ← / → файлы (видны, если файлов > 1), переключатель split/unified (`DiffStyleControls`); справа серый счётчик «N differences» (на месте счётчика — подсказка «Press again to go to the next file»). Действия `git::NextDifference`, `git::PreviousDifference`, `git::JumpToSource`, `git::NextDiffFile`, `git::PreviousDiffFile` (хоткеи F7/⇧F7/F4/⌃⇧→/⌃⇧← вешает оркестратор). Код целиком в `crates/git_ui/src/diff_navigation.rs` (`DiffNavigationToolbar` PrimaryLeft, `DiffDifferencesCounter` PrimaryRight, обработчики на `Workspace` по активной вкладке); в upstream: аксессоры в конце `solo_diff_view.rs` и перед `stash_matches_index` в `commit_view.rs`, из `SoloDiffStyleToolbar`/`SoloDiffGitToolbar` убраны дубли (↑↓, DiffStyleControls), `git_ui.rs` (mod + init), `zed.rs#initialize_pane` (2 тулбара).
+
+- ↓ на последнем изменении: 1-е нажатие — тост + подсказка, 2-е (курсор не двигался) — следующий файл; по кругу не ходит. Состояние «взведено» — глобал `DiffNavigationHint`.
+- Solo diff: соседний файл = соседний по пути в `Repository::cached_status` (фильтр по базе диффа, без удалённых и ignored); старая вкладка закрывается, если не dirty.
+- Jump to Source: позиция курсора берётся с правой стороны; для коммита и staged строка пересчитывается `language::line_diff` (показанная версия ↔ рабочая копия).
+- Split по умолчанию: уже обеспечен настройкой `diff_view_style: "split"` (commit view сам вызывает `split()`), правок не потребовалось.
+
+### Шапка панели проекта — коммит `feat(project_panel): шапка панели проекта…`
+
+Над деревом строка «Project» с кнопками: прицел (`project_panel::SelectOpenedFile` — показать файл активной вкладки), Expand All, Collapse All. Код: `crates/project_panel/src/project_panel_header.rs`, подключение в `project_panel.rs` (обёртка результата `render`).
+
+### Вкладка Commit без History — коммит `feat(git_ui): вкладка Commit как в WebStorm…`
+
+Настройка `git_panel.show_history_tab` (в форке `false`), `entry_primary_click_action: "file_diff"` (правка в `assets/settings/default.json`). Клик по файлу — solo diff в превью-вкладке, двойной — постоянная вкладка. Тулбар Refresh / Rollback… / Expand All / Collapse All. Логика — `crates/git_ui/src/git_panel/webstorm.rs`.
+
+- Инвариант: upstream-тесты git_panel, переключающие History или ждущие project diff по двойному клику, при новых дефолтах могут падать — тестовые настройки не правились.
+
+### Хоткеи диффа и панелей
+
+Действия `git::NextDifference`/`PreviousDifference`/`JumpToSource`/`NextDiffFile`/`PreviousDiffFile` и `git_log_panel::ToggleFocus` сами по себе хоткеев в раскладках форка не имеют — привязки (F7/⇧F7, F4/⌘↓, ⌃⇧→/⌃⇧←, Cmd+9) лежат в пользовательском `~/.config/zed/keymap.json`, контексты `SoloDiff > Editor || CommitDiff > Editor || GitDiff > Editor`. Контекст `SoloDiff` добавлен в `SoloDiffView::render`.
 
 ## Запланировано
 
