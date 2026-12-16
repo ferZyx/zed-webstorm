@@ -432,6 +432,8 @@ impl GitLogPanel {
                 ListItem::new(("git-log-group", ix))
                     .spacing(ListItemSpacing::Sparse)
                     .toggle(expanded)
+                    // Шеврон ▸/▾ виден всегда, а не только при наведении, как в дереве WebStorm
+                    .always_show_disclosure_icon(true)
                     .on_toggle(cx.listener({
                         let key = key.clone();
                         move |this, _, _, cx| this.toggle_collapsed(key.clone(), cx)
@@ -454,6 +456,7 @@ impl GitLogPanel {
                 .indent_level(depth)
                 .indent_step_size(TREE_INDENT_STEP)
                 .toggle(expanded)
+                .always_show_disclosure_icon(true)
                 .on_toggle(cx.listener({
                     let key = key.clone();
                     move |this, _, _, cx| this.toggle_collapsed(key.clone(), cx)
