@@ -1494,7 +1494,14 @@ pub struct GitGraph {
     changed_files_expanded_dirs: HashMap<RepoPath, bool>,
     pending_select_sha: Option<Oid>,
     nav_history: Option<ItemNavHistory>,
+    /// [zed-webstorm] Плашка между строкой поиска и списком коммитов (сравнение веток).
+    header_banner: Option<GitGraphBannerRenderer>,
+    /// [zed-webstorm] Текст пустого лога вместо «No commits found» (сравнение веток).
+    empty_state_text: Option<SharedString>,
 }
+
+/// [zed-webstorm] Отрисовщик плашки над списком коммитов, задаётся владельцем графа.
+pub type GitGraphBannerRenderer = Rc<dyn Fn(&mut Window, &mut App) -> AnyElement>;
 
 impl GitGraph {
     fn invalidate_state(&mut self, cx: &mut Context<Self>) {
@@ -1791,6 +1798,8 @@ impl GitGraph {
             changed_files_expanded_dirs: HashMap::default(),
             pending_select_sha: None,
             nav_history: None,
+            header_banner: None,
+            empty_state_text: None,
         };
 
         this.fetch_initial_graph_data(cx);
@@ -2587,6 +2596,19 @@ impl GitGraph {
             self.clear_selection();
             self.invalidate_state(cx);
         }
+    }
+
+    /// [zed-webstorm] Задаёт плашку над списком коммитов и текст пустого лога —
+    /// так вкладка сравнения веток подписывает каждую половину, как в WebStorm.
+    pub fn set_compare_decorations(
+        &mut self,
+        header_banner: Option<GitGraphBannerRenderer>,
+        empty_state_text: Option<SharedString>,
+        cx: &mut Context<Self>,
+    ) {
+        self.header_banner = header_banner;
+        self.empty_state_text = empty_state_text;
+        cx.notify();
     }
 
     pub fn select_commit_by_sha(&mut self, sha: impl TryInto<Oid>, cx: &mut Context<Self>) {
@@ -4447,6 +4469,9 @@ impl Render for GitGraph {
                 format!("Error loading: {}", error)
             } else if is_loading {
                 "Loading".to_string()
+            } else if let Some(text) = &self.empty_state_text {
+                // [zed-webstorm] своя подпись пустой половины сравнения веток
+                text.to_string()
             } else {
                 "No commits found".to_string()
             };
@@ -4810,6 +4835,10 @@ impl Render for GitGraph {
                 v_flex()
                     .size_full()
                     .child(self.render_search_bar(cx))
+                    // [zed-webstorm] плашка сравнения веток под строкой поиска
+                    .when_some(self.header_banner.clone(), |this, render_banner| {
+                        this.child(render_banner(window, cx))
+                    })
                     .child(div().flex_1().child(content)),
             )
             .children(self.context_menu.as_ref().map(|context_menu| {

@@ -38,6 +38,8 @@ use crate::{
     text_diff_view::TextDiffView,
 };
 
+// [zed-webstorm] вкладка сравнения веток (Compare with Current)
+pub mod branch_compare_view;
 pub mod branch_diff;
 pub mod branch_picker;
 mod commit_context_menu;
@@ -82,6 +84,8 @@ pub fn init(cx: &mut App) {
     git_graph::init(cx);
     // [zed-webstorm] действие открытия панели Git Log
     git_log_panel::init(cx);
+    // [zed-webstorm] действие git::CompareBranches
+    branch_compare_view::init(cx);
 
     git_ui_core::set_branch_picker_builder(
         |workspace, repository, window, cx| {

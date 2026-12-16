@@ -21,6 +21,7 @@ use ui::{ContextMenu, KeyBinding, ListItem, ListItemSpacing, ListSubHeader, Tool
 use util::ResultExt;
 
 use super::{BranchListDelegate, Entry, PickerState};
+use crate::branch_compare_view::BranchCompareView;
 use crate::branch_diff::BranchDiff;
 
 /// [zed-webstorm] Состояние WebStorm-расширений в делегате списка веток.
@@ -625,7 +626,10 @@ fn apply_branch_menu_action(
             let base = (!branch.is_head).then(|| SharedString::from(branch.name().to_string()));
             enter_new_branch_mode(picker, base, window, cx);
         }
-        BranchMenuAction::CompareWithCurrent | BranchMenuAction::ShowDiffWithWorkingTree => {
+        BranchMenuAction::CompareWithCurrent => {
+            open_branch_compare(picker, branch, window, cx);
+        }
+        BranchMenuAction::ShowDiffWithWorkingTree => {
             open_branch_diff(picker, branch, window, cx);
         }
         BranchMenuAction::MergeIntoCurrent => {
@@ -648,10 +652,32 @@ fn apply_branch_menu_action(
     }
 }
 
-/// [zed-webstorm] Открывает BranchDiff выбранной ветки.
-/// Ограничение: BranchDiff умеет только DiffBase::Merge (рабочий каталог против merge-base
-/// с выбранной веткой), поэтому «Compare with Current» и «Show Diff with Working Tree»
-/// сейчас открывают один и тот же дифф.
+/// [zed-webstorm] Открывает вкладку «Compare: <ветка> and <текущая>» — коммиты, которых
+/// нет в одной из веток, как «Compare with Current» в WebStorm.
+fn open_branch_compare(
+    picker: &mut Picker<BranchListDelegate>,
+    branch: &Branch,
+    window: &mut Window,
+    cx: &mut Context<Picker<BranchListDelegate>>,
+) {
+    let Some(repo) = picker.delegate.repo.clone() else {
+        return;
+    };
+    let workspace = picker.delegate.workspace.clone();
+    let branch = branch.clone();
+    cx.emit(DismissEvent);
+    // Откладываем, чтобы открыть вкладку уже вне обновления сущности пикера.
+    window.defer(cx, move |window, cx| {
+        workspace
+            .update(cx, |workspace, cx| {
+                BranchCompareView::open(workspace, repo, &branch, window, cx);
+            })
+            .log_err();
+    });
+}
+
+/// [zed-webstorm] Открывает BranchDiff выбранной ветки («Show Diff with Working Tree»):
+/// рабочий каталог против merge-base с выбранной веткой.
 fn open_branch_diff(
     picker: &mut Picker<BranchListDelegate>,
     branch: &Branch,
