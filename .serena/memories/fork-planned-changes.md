@@ -65,6 +65,10 @@ metadata:
 
 Действия `git::NextDifference`/`PreviousDifference`/`JumpToSource`/`NextDiffFile`/`PreviousDiffFile` и `git_log_panel::ToggleFocus` сами по себе хоткеев в раскладках форка не имеют — привязки (F7/⇧F7, F4/⌘↓, ⌃⇧→/⌃⇧←, Cmd+9) лежат в пользовательском `~/.config/zed/keymap.json`, контексты `SoloDiff > Editor || CommitDiff > Editor || GitDiff > Editor`. Контекст `SoloDiff` добавлен в `SoloDiffView::render`.
 
+### AI выключен — коммиты `feat(settings): AI-функции Zed выключены…` и `feat(onboarding): остатки AI скрыты при disable_ai`
+
+`"disable_ai": true` в `assets/settings/default.json` (JSONC, маркер в файле). Upstream сам прячет по `DisableAiSettings`/`AgentSettings::enabled(cx)` почти всё: панель агента и её кнопку (в т.ч. в нашей боковой полоске), генерацию commit message и «Select a Model» в git-панели, кнопку edit predictions в статус-баре, inline assist (диагностика, терминал), «Add to Agent Thread» в меню, sidebar тредов, пункты меню/палитры/хоткеи, «Collaborate with Agents» на welcome, Panel Layout в меню пользователя, Resolve with Agent, Review Diff. Наши добивки: секция «Agent Setup» на странице онбординга (`crates/onboarding/src/basics_page.rs#render_basics_page`), баннеры «Claude/Codex/Gemini built-in» и фильтр «Context Servers» на странице расширений (`crates/extensions_ui/src/extensions_ui.rs`). Страница «AI» в настройках оставлена намеренно — на ней переключатель Disable AI.
+
 ## Запланировано
 
 - **Тема Dark Purple.** В `assets/themes/` её нет (там `ayu`, `gruvbox`, `one`). Варианты: встроенная тема-ассет (чистый JSON → путь записать сюда) или пользовательская тема/расширение без правки кода; выбрать с пользователем.

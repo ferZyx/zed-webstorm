@@ -1192,7 +1192,16 @@ impl ExtensionsPage {
     }
 
     fn render_feature_upsells(&self, cx: &Context<Self>) -> impl IntoElement {
-        v_flex().children(self.upsells.iter().map(|feature| match feature {
+        // [zed-webstorm] при disable_ai не рекламируем встроенных AI-агентов
+        let disable_ai = project::DisableAiSettings::get_global(cx).disable_ai;
+        let upsells = self.upsells.iter().filter(|feature| {
+            !(disable_ai
+                && matches!(
+                    feature,
+                    Feature::AgentClaude | Feature::AgentCodex | Feature::AgentGemini
+                ))
+        });
+        v_flex().children(upsells.map(|feature| match feature {
             Feature::AgentClaude => self.render_feature_upsell_banner(
                 "Claude Agent support is built-in to Zed!",
                 "https://zed.dev/docs/ai/external-agents#claude-agent",
@@ -1577,6 +1586,11 @@ impl Render for ExtensionsPage {
                                 | ExtensionProvides::IndexedDocsProviders
                                 | ExtensionProvides::SlashCommands => false,
                                 _ => true,
+                            })
+                            // [zed-webstorm] при disable_ai фильтр «Context Servers» (MCP для AI) скрыт
+                            .filter(|provides| {
+                                !(*provides == ExtensionProvides::ContextServers
+                                    && project::DisableAiSettings::get_global(cx).disable_ai)
                             })
                             .map(|provides| {
                                 let label = extension_provides_label(provides);
