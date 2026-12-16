@@ -902,7 +902,8 @@
     //   "chevron"
     // 3. A disclosure chevron followed by a folder icon, with no chevron on empty folders in local projects:
     //   "both"
-    "folder_indicator": "icon",
+    // [zed-webstorm] шеврон ▸/▾ и иконка папки, как в дереве WebStorm
+    "folder_indicator": "both",
     // Whether to show the git status in the project panel.
     "git_status": true,
     // Amount of indentation for nested items.
@@ -1117,7 +1118,8 @@
     //   "both"
     //
     // Default: icon
-    "folder_indicator": "icon",
+    // [zed-webstorm] шеврон ▸/▾ и иконка папки в дереве вкладки Commit, как в WebStorm
+    "folder_indicator": "both",
     // What branch name to use if `init.defaultBranch` is not set
     //
     // Default: main

@@ -98,15 +98,16 @@ impl ProjectPanel {
                         "Select Opened File",
                         Box::new(SelectOpenedFile),
                     ))
+                    // Шевроны врозь / внутрь — как иконки expandAll / collapseAll в WebStorm.
                     .child(button(
                         "project-panel-expand-all",
-                        IconName::ExpandVertical,
+                        IconName::ChevronUpDown,
                         "Expand All",
                         Box::new(ExpandAllEntries),
                     ))
                     .child(button(
                         "project-panel-collapse-all",
-                        IconName::FoldVertical,
+                        IconName::ChevronDownUp,
                         "Collapse All",
                         Box::new(CollapseAllEntries),
                     )),

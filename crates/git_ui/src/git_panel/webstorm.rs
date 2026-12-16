@@ -273,7 +273,7 @@ impl GitPanel {
                             .child(
                                 button(
                                     "git-panel-expand-all",
-                                    IconName::ExpandVertical,
+                                    IconName::ChevronUpDown,
                                     "Expand All",
                                     Box::new(ExpandAllDirectories),
                                 )
@@ -290,7 +290,7 @@ impl GitPanel {
                             .child(
                                 button(
                                     "git-panel-collapse-all",
-                                    IconName::FoldVertical,
+                                    IconName::ChevronDownUp,
                                     "Collapse All",
                                     Box::new(CollapseAllDirectories),
                                 )
