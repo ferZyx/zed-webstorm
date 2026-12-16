@@ -861,7 +861,11 @@ impl Item for SoloDiffView {
 
 impl Render for SoloDiffView {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        self.editor.clone()
+        // [zed-webstorm] контекст «SoloDiff» — чтобы F7/F4 и т.п. работали только в диффе файла
+        gpui::div()
+            .key_context("SoloDiff")
+            .size_full()
+            .child(self.editor.clone())
     }
 }
 
