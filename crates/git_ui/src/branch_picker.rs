@@ -562,6 +562,11 @@ enum Entry {
         name: String,
         url: SharedString,
     },
+    /// [zed-webstorm] Свёрнутый раздел Local (`remote = false`) или Remote: строка-заголовок
+    /// вместо веток раздела.
+    CollapsedSection {
+        remote: bool,
+    },
 }
 
 impl Entry {
@@ -578,6 +583,8 @@ impl Entry {
             Entry::NewUrl { url, .. } => url.as_str(),
             Entry::NewBranch { name, .. } => name.as_str(),
             Entry::NewRemoteName { name, .. } => name.as_str(),
+            // [zed-webstorm]
+            Entry::CollapsedSection { .. } => "",
         }
     }
 
@@ -1458,6 +1465,10 @@ impl PickerDelegate for BranchListDelegate {
                     .collect();
 
                 sort_branch_entries(&mut matches, branch_selection_context.as_ref());
+                // [zed-webstorm] свёрнутые разделы Local / Remote (при поиске все развёрнуты)
+                if branch_filter == BranchFilter::All {
+                    webstorm::collapse_sections(&mut matches);
+                }
 
                 matches
             } else {
@@ -1639,6 +1650,14 @@ impl PickerDelegate for BranchListDelegate {
                 };
                 self.create_branch(from_branch, name.into(), window, cx);
             }
+            // [zed-webstorm] Enter по свёрнутому разделу разворачивает его, попап не закрывается
+            Entry::CollapsedSection { remote } => {
+                let remote = *remote;
+                cx.defer_in(window, move |picker, window, cx| {
+                    webstorm::toggle_section(picker, remote, window, cx);
+                });
+                return;
+            }
         }
 
         cx.emit(DismissEvent);
@@ -1657,6 +1676,12 @@ impl PickerDelegate for BranchListDelegate {
         cx: &mut Context<Picker<Self>>,
     ) -> Option<Self::ListItem> {
         let entry = &self.matches.get(ix)?;
+        // [zed-webstorm] свёрнутый раздел рисуется одним заголовком
+        if let Entry::CollapsedSection { remote } = entry {
+            return Some(webstorm::render_collapsed_section(
+                *remote, ix, selected, cx,
+            ));
+        }
 
         let (commit_time, absolute_time, author_name, subject) = entry
             .as_branch()
@@ -1701,6 +1726,8 @@ impl PickerDelegate for BranchListDelegate {
             Entry::NewUrl { .. } | Entry::NewBranch { .. } | Entry::NewRemoteName { .. } => {
                 IconName::Plus
             }
+            // [zed-webstorm] сюда не доходит: свёрнутый раздел рисуется выше
+            Entry::CollapsedSection { .. } => IconName::ChevronRight,
             Entry::Branch { branch, .. } => {
                 if is_checked_branch {
                     IconName::Check
@@ -1735,12 +1762,16 @@ impl PickerDelegate for BranchListDelegate {
                     .truncate()
                     .into_any_element()
             }
+            // [zed-webstorm] сюда не доходит: свёрнутый раздел рисуется выше
+            Entry::CollapsedSection { .. } => gpui::Empty.into_any_element(),
         };
 
         // [zed-webstorm] элементы строки WebStorm готовим до замыканий, которые захватывают cx
         let webstorm_row_extras = webstorm::render_branch_row_extras(self, ix, entry, cx);
         let webstorm_secondary_click = (!self.is_select_only() && entry.as_branch().is_some())
             .then(|| webstorm::branch_row_secondary_click_handler(ix, cx));
+        let webstorm_has_branch_menu = webstorm_secondary_click.is_some();
+        let webstorm_section_is_remote = entry.as_branch().is_some_and(|branch| branch.is_remote());
 
         let focus_handle = self.focus_handle.clone();
         let picker = cx.entity();
@@ -1856,7 +1887,10 @@ impl PickerDelegate for BranchListDelegate {
                                             "Based off the current branch".to_string()
                                         }
                                     }
-                                    Entry::Branch { .. } => String::new(),
+                                    // [zed-webstorm] CollapsedSection сюда не доходит
+                                    Entry::Branch { .. } | Entry::CollapsedSection { .. } => {
+                                        String::new()
+                                    }
                                 };
 
                                 if matches!(entry, Entry::Branch { .. }) {
@@ -2013,8 +2047,16 @@ impl PickerDelegate for BranchListDelegate {
                                 .border_t_1()
                                 .border_color(cx.theme().colors().border_variant)
                         })
-                        .child(ListSubHeader::new(section_header).inset(true))
+                        // [zed-webstorm] заголовок раздела сворачивается кликом (не при поиске)
+                        .child(webstorm::render_section_header(
+                            section_header,
+                            webstorm_section_is_remote,
+                            self.last_query.is_empty(),
+                            cx,
+                        ))
                 })
+                // [zed-webstorm] правый клик по ветке не должен делать checkout
+                .when(webstorm_has_branch_menu, webstorm::stop_secondary_mouse_up)
                 .child(list_item)
                 .into_any_element(),
         )

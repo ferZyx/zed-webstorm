@@ -1,21 +1,23 @@
 //! [zed-webstorm] Попап веток как в WebStorm: действия над списком (Update Project, Commit…,
 //! Push…, New Branch…), стрелки ahead/behind и upstream у веток, подменю ветки
-//! (Checkout, New Branch from…, Compare, Show Diff, Rebase, Merge, Update, Push, Rename, Delete).
+//! (Checkout, New Branch from…, Compare, Show Diff, Rebase, Merge, Update, Push, Rename, Delete),
+//! сворачиваемые разделы Local / Remote.
 //!
 //! Модуль дочерний к `branch_picker`, поэтому видит приватные поля делегата и не требует
 //! расширять его публичный API. В `branch_picker.rs` остаются только точки подключения.
 
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use git::repository::Branch;
 use git_ui_core::notifications::show_error_toast;
 use gpui::{
     Action, Anchor, AnyElement, App, ClickEvent, Context, DismissEvent, Entity, Focusable,
-    MouseDownEvent, Pixels, Point, PromptLevel, SharedString, Subscription, WeakEntity, Window,
-    anchored, deferred,
+    MouseButton, MouseDownEvent, Pixels, Point, PromptLevel, SharedString, Subscription,
+    WeakEntity, Window, anchored, deferred,
 };
 use picker::{Picker, PickerDelegate};
-use ui::{ContextMenu, KeyBinding, ListItem, ListItemSpacing, Tooltip, prelude::*};
+use ui::{ContextMenu, KeyBinding, ListItem, ListItemSpacing, ListSubHeader, Tooltip, prelude::*};
 use util::ResultExt;
 
 use super::{BranchListDelegate, Entry, PickerState};
@@ -302,6 +304,132 @@ pub(super) fn branch_row_secondary_click_handler(
     cx.listener(move |picker, event: &MouseDownEvent, window, cx| {
         deploy_branch_menu(picker, ix, event.position, window, cx);
     })
+}
+
+/// [zed-webstorm] Свёрнут ли раздел Local. Живёт в памяти процесса, поэтому переживает
+/// закрытие и повторное открытие попапа (как в WebStorm), но не перезапуск Zed.
+static LOCAL_SECTION_COLLAPSED: AtomicBool = AtomicBool::new(false);
+/// [zed-webstorm] Свёрнут ли раздел Remote (см. `LOCAL_SECTION_COLLAPSED`).
+static REMOTE_SECTION_COLLAPSED: AtomicBool = AtomicBool::new(false);
+
+/// [zed-webstorm] Флаг свёрнутости раздела: `remote = true` — Remote, иначе Local.
+fn section_collapsed_flag(remote: bool) -> &'static AtomicBool {
+    if remote {
+        &REMOTE_SECTION_COLLAPSED
+    } else {
+        &LOCAL_SECTION_COLLAPSED
+    }
+}
+
+/// [zed-webstorm] Свёрнут ли раздел Local (`remote = false`) или Remote (`remote = true`).
+fn is_section_collapsed(remote: bool) -> bool {
+    section_collapsed_flag(remote).load(Ordering::Relaxed)
+}
+
+/// [zed-webstorm] Убирает из списка ветки свёрнутых разделов: на месте первой ветки раздела
+/// остаётся одна строка-заголовок `Entry::CollapsedSection`. Вызывается только для пустого
+/// запроса — при поиске все разделы развёрнуты.
+pub(super) fn collapse_sections(matches: &mut Vec<Entry>) {
+    let mut local_header_added = false;
+    let mut remote_header_added = false;
+    let entries = std::mem::take(matches);
+    for entry in entries {
+        let Some(remote) = entry.as_branch().map(|branch| branch.is_remote()) else {
+            matches.push(entry);
+            continue;
+        };
+        if !is_section_collapsed(remote) {
+            matches.push(entry);
+            continue;
+        }
+        let header_added = if remote {
+            &mut remote_header_added
+        } else {
+            &mut local_header_added
+        };
+        if !*header_added {
+            *header_added = true;
+            matches.push(Entry::CollapsedSection { remote });
+        }
+    }
+}
+
+/// [zed-webstorm] Сворачивает или разворачивает раздел и пересчитывает список.
+pub(super) fn toggle_section(
+    picker: &mut Picker<BranchListDelegate>,
+    remote: bool,
+    window: &mut Window,
+    cx: &mut Context<Picker<BranchListDelegate>>,
+) {
+    section_collapsed_flag(remote).fetch_xor(true, Ordering::Relaxed);
+    picker.refresh(window, cx);
+    cx.notify();
+}
+
+/// [zed-webstorm] Заголовок раздела «Local Branches» / «Remote Branches». Если `collapsible`,
+/// слева шеврон, а клик сворачивает/разворачивает раздел.
+pub(super) fn render_section_header(
+    label: &'static str,
+    remote: bool,
+    collapsible: bool,
+    cx: &mut Context<Picker<BranchListDelegate>>,
+) -> AnyElement {
+    let chevron = if is_section_collapsed(remote) {
+        IconName::ChevronRight
+    } else {
+        IconName::ChevronDown
+    };
+    let header = ListSubHeader::new(label)
+        .inset(true)
+        .left_icon(collapsible.then_some(chevron));
+    if !collapsible {
+        return header.into_any_element();
+    }
+    div()
+        .id(("webstorm-branch-section", usize::from(remote)))
+        .cursor_pointer()
+        .on_click(cx.listener(move |picker, _, window, cx| {
+            // Клик по заголовку не должен дойти до Picker: иначе он выберет строку под ним
+            // (первую ветку раздела) и сделает checkout.
+            cx.stop_propagation();
+            toggle_section(picker, remote, window, cx);
+        }))
+        .child(header)
+        .into_any_element()
+}
+
+/// [zed-webstorm] Строка свёрнутого раздела: только заголовок с шевроном «›».
+pub(super) fn render_collapsed_section(
+    remote: bool,
+    ix: usize,
+    selected: bool,
+    cx: &mut Context<Picker<BranchListDelegate>>,
+) -> AnyElement {
+    let label = if remote {
+        "Remote Branches"
+    } else {
+        "Local Branches"
+    };
+    let colors = cx.theme().colors();
+    let (border_color, selected_background) =
+        (colors.border_variant, colors.ghost_element_selected);
+    v_flex()
+        .w_full()
+        .pt_1p5()
+        // Разделитель как у заголовков развёрнутых разделов: над всеми, кроме первого.
+        .when(ix != 0, |this| {
+            this.mt_1().border_t_1().border_color(border_color)
+        })
+        .when(selected, |this| this.bg(selected_background))
+        .child(render_section_header(label, remote, true, cx))
+        .into_any_element()
+}
+
+/// [zed-webstorm] Правый клик открывает только подменю ветки. Picker по mouse-up правой кнопки
+/// вызывает confirm (это сделано для ctrl-клика на macOS), что для строки ветки означает
+/// checkout, — гасим событие на строке, до обработчика Picker оно не доходит.
+pub(super) fn stop_secondary_mouse_up(row: Div) -> Div {
+    row.on_mouse_up(MouseButton::Right, |_, _, cx| cx.stop_propagation())
 }
 
 /// [zed-webstorm] Пункты подменю ветки.
