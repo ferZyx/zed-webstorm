@@ -309,3 +309,126 @@ impl GitPanel {
         )
     }
 }
+
+impl GitPanel {
+    /// [zed-webstorm] Push из окна «Push Commits» с отмеченным «Push tags»: тот же путь,
+    /// что у `push` upstream (выбор remote, askpass, тосты), только после ветки тем же
+    /// транспортом отправляются теги (`refs/tags/*:refs/tags/*`). Ветка и теги пушатся
+    /// последовательно в одной задаче, чтобы askpass не спросил пароль дважды одновременно.
+    pub(crate) fn push_with_tags(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        use git::repository::{PushOptions, Upstream, UpstreamTracking};
+
+        use super::RemoteOperationKind;
+        use crate::remote_output::RemoteAction;
+
+        if !self.can_push_and_pull(cx) {
+            return;
+        }
+        let Some(repo) = self.active_repository.clone() else {
+            return;
+        };
+        let Some(branch) = repo.read(cx).branch.clone() else {
+            return;
+        };
+        if !self.start_remote_operation(RemoteOperationKind::Push, cx) {
+            return;
+        }
+
+        // Как в upstream: у ветки без upstream (или с удалённым upstream) — --set-upstream.
+        let options = match branch.upstream {
+            Some(Upstream {
+                tracking: UpstreamTracking::Gone,
+                ..
+            })
+            | None => Some(PushOptions::SetUpstream),
+            _ => None,
+        };
+        let remote = self.get_remote(false, true, window, cx);
+
+        cx.spawn_in(window, async move |this, cx| {
+            let _clear_pending_remote_operation = cx.on_drop(&this, |this, cx| {
+                this.clear_remote_operation(cx);
+            });
+
+            let remote = match remote.await {
+                Ok(Some(remote)) => remote,
+                Ok(None) => {
+                    this.update(cx, |this, cx| {
+                        this.show_error_toast(
+                            "push",
+                            anyhow::anyhow!("No remote available to push to. Add a remote to be able to publish changes."),
+                            cx,
+                        )
+                    })
+                    .ok();
+                    return Ok(());
+                }
+                Err(error) => {
+                    this.update(cx, |this, cx| this.show_error_toast("push", error, cx))
+                        .ok();
+                    return Ok(());
+                }
+            };
+
+            let askpass_delegate = this.update_in(cx, |this, window, cx| {
+                this.askpass_delegate(format!("git push {}", remote.name), window, cx)
+            })?;
+            let branch_push = repo.update(cx, |repo, cx| {
+                repo.push(
+                    branch.name().to_owned().into(),
+                    branch
+                        .upstream
+                        .as_ref()
+                        .filter(|upstream| {
+                            matches!(upstream.tracking, UpstreamTracking::Tracked(_))
+                        })
+                        .and_then(|upstream| upstream.branch_name())
+                        .unwrap_or_else(|| branch.name())
+                        .to_owned()
+                        .into(),
+                    remote.name.clone(),
+                    options,
+                    askpass_delegate,
+                    cx,
+                )
+            });
+            let branch_output = branch_push.await?;
+            let action = RemoteAction::Push(branch.name().to_owned().into(), remote.clone());
+            let branch_output = match branch_output {
+                Ok(output) => output,
+                Err(error) => {
+                    log::error!("Error while pushing {:?}", error);
+                    this.update(cx, |this, cx| this.show_error_toast(action.name(), error, cx))?;
+                    return Ok(());
+                }
+            };
+
+            // Теги — отдельной командой тем же транспортом: refspec со звёздочкой
+            // отправляет все локальные теги, которых нет на remote.
+            let askpass_delegate = this.update_in(cx, |this, window, cx| {
+                this.askpass_delegate(format!("git push {} --tags", remote.name), window, cx)
+            })?;
+            let tags_push = repo.update(cx, |repo, cx| {
+                repo.push(
+                    "refs/tags/*".into(),
+                    "refs/tags/*".into(),
+                    remote.name.clone(),
+                    None,
+                    askpass_delegate,
+                    cx,
+                )
+            });
+            let tags_output = tags_push.await?;
+            this.update(cx, |this, cx| match tags_output {
+                Ok(_) => this.show_remote_output(action, branch_output, cx),
+                Err(error) => {
+                    log::error!("Error while pushing tags {:?}", error);
+                    this.show_error_toast("push tags", error, cx)
+                }
+            })?;
+
+            anyhow::Ok(())
+        })
+        .detach_and_log_err(cx);
+    }
+}

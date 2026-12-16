@@ -63,6 +63,8 @@ mod git_timestamp;
 pub mod multi_diff_view;
 pub mod picker_prompt;
 pub mod project_diff;
+// [zed-webstorm] окно «Push Commits» перед push, как в WebStorm
+mod push_dialog;
 // [zed-webstorm] уведомление после Update Project (git pull)
 mod pull_notification;
 pub(crate) mod remote_output;
@@ -207,14 +209,9 @@ pub fn init(cx: &mut App) {
                     panel.fetch(false, window, cx);
                 });
             });
-            workspace.register_action(|workspace, _: &git::Push, window, cx| {
-                let Some(panel) = workspace.panel::<git_panel::GitPanel>(cx) else {
-                    return;
-                };
-                panel.update(cx, |panel, cx| {
-                    panel.push(false, false, window, cx);
-                });
-            });
+            // [zed-webstorm] git::Push открывает окно «Push Commits» как в WebStorm,
+            // прямой push upstream — действие git::PushWithoutDialog
+            push_dialog::register(workspace);
             workspace.register_action(|workspace, _: &git::PushTo, window, cx| {
                 let Some(panel) = workspace.panel::<git_panel::GitPanel>(cx) else {
                     return;
