@@ -10174,6 +10174,44 @@ impl Repository {
         )
     }
 
+    /// [zed-webstorm] Сливает ветку `branch` в текущую (`git merge --no-edit`).
+    /// Только для локального репозитория: в proto такой операции нет, для удалённого — ошибка.
+    pub fn merge_branch(&mut self, branch: String) -> oneshot::Receiver<Result<()>> {
+        self.send_job(
+            "merge_branch",
+            Some(format!("git merge {branch}").into()),
+            move |repo, _cx| async move {
+                match repo {
+                    RepositoryState::Local(LocalRepositoryState { backend, .. }) => {
+                        backend.merge_branch(branch).await
+                    }
+                    RepositoryState::Remote(_) => {
+                        anyhow::bail!("Merging branches is not supported for remote projects")
+                    }
+                }
+            },
+        )
+    }
+
+    /// [zed-webstorm] Перебазирует текущую ветку на `onto` (`git rebase`).
+    /// Только для локального репозитория: в proto такой операции нет, для удалённого — ошибка.
+    pub fn rebase_onto(&mut self, onto: String) -> oneshot::Receiver<Result<()>> {
+        self.send_job(
+            "rebase_onto",
+            Some(format!("git rebase {onto}").into()),
+            move |repo, _cx| async move {
+                match repo {
+                    RepositoryState::Local(LocalRepositoryState { backend, .. }) => {
+                        backend.rebase_onto(onto).await
+                    }
+                    RepositoryState::Remote(_) => {
+                        anyhow::bail!("Rebasing is not supported for remote projects")
+                    }
+                }
+            },
+        )
+    }
+
     pub fn check_for_pushed_commits(&mut self) -> oneshot::Receiver<Result<Vec<SharedString>>> {
         let id = self.id;
         self.send_job(

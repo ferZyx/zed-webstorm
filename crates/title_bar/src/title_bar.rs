@@ -1,4 +1,6 @@
 mod application_menu;
+// [zed-webstorm] стрелки ahead/behind рядом с веткой
+mod branch_sync_indicator;
 pub mod collab;
 mod onboarding_banner;
 mod plan_chip;
@@ -993,6 +995,9 @@ impl TitleBar {
             (branch_name, icon_info, is_detached_head)
         };
 
+        // [zed-webstorm] стрелки входящих/исходящих коммитов рядом с именем ветки, как в WebStorm
+        let branch_sync_indicator =
+            branch_sync_indicator::render_branch_sync_indicator(&repository, cx);
         let settings = TitleBarSettings::get_global(cx);
         let effective_repository = Some(repository);
 
@@ -1117,6 +1122,8 @@ impl TitleBar {
         }
 
         let show_separator = worktree_button.is_some() && branch_picker.is_some();
+        // [zed-webstorm] стрелки ahead/behind рисуем только рядом с кнопкой ветки
+        let show_branch_sync_indicator = branch_picker.is_some();
 
         Some(
             h_flex()
@@ -1131,6 +1138,10 @@ impl TitleBar {
                     )
                 })
                 .children(branch_picker)
+                // [zed-webstorm] стрелки ahead/behind после имени ветки, только если оно показано
+                .when(show_branch_sync_indicator, |this| {
+                    this.children(branch_sync_indicator)
+                })
                 .into_any_element(),
         )
     }

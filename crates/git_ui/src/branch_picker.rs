@@ -29,6 +29,9 @@ use workspace::{ModalView, Workspace};
 use crate::branch_picker;
 use git_ui_core::notifications::show_error_toast;
 
+// [zed-webstorm] действия, подменю веток и стрелки ahead/behind, как в WebStorm
+mod webstorm;
+
 actions!(
     branch_picker,
     [
@@ -467,11 +470,9 @@ impl BranchList {
     }
 
     pub(crate) fn branch_filter_menu_open(&self, cx: &App) -> bool {
-        self.picker
-            .read(cx)
-            .delegate
-            .branch_filter_menu_handle
-            .is_deployed()
+        // [zed-webstorm] открытое подменю ветки тоже не должно закрывать попап кликом мимо
+        let delegate = &self.picker.read(cx).delegate;
+        delegate.branch_filter_menu_handle.is_deployed() || delegate.webstorm.is_menu_open()
     }
 
     pub(crate) fn cycle_branch_filter(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -526,6 +527,8 @@ impl Render for BranchList {
                 }),
             )
             .child(self.picker.clone())
+            // [zed-webstorm] подменю ветки (Checkout, Merge, Rebase…) поверх списка
+            .children(webstorm::render_branch_menu(&self.picker, cx))
             .when(!self.embedded, |this| {
                 this.on_mouse_down_out({
                     cx.listener(move |this, _, window, cx| {
@@ -675,6 +678,8 @@ pub struct BranchListDelegate {
     show_footer: bool,
     hovered_delete_index: Option<usize>,
     remote_provider_icons: HashMap<String, IconName>,
+    /// [zed-webstorm] состояние WebStorm-расширений: подменю ветки, режим «New Branch…»
+    webstorm: webstorm::WebstormBranchState,
 }
 
 enum BranchSelectionBehavior {
@@ -1023,6 +1028,8 @@ impl BranchListDelegate {
             show_footer: false,
             hovered_delete_index: None,
             remote_provider_icons: HashMap::default(),
+            // [zed-webstorm]
+            webstorm: Default::default(),
         }
     }
 
@@ -1249,6 +1256,10 @@ impl PickerDelegate for BranchListDelegate {
     }
 
     fn placeholder_text(&self, _window: &mut Window, _cx: &mut App) -> Arc<str> {
+        // [zed-webstorm] подсказка в режиме ввода имени новой ветки
+        if let Some(placeholder) = self.webstorm.new_branch_placeholder() {
+            return placeholder;
+        }
         match self.state {
             PickerState::List if self.is_select_only() => "Select a branch…",
             PickerState::List | PickerState::NewRemote | PickerState::NewBranch => {
@@ -1272,7 +1283,8 @@ impl PickerDelegate for BranchListDelegate {
         &self,
         editor: &Arc<dyn ErasedEditor>,
         _window: &mut Window,
-        _cx: &mut Context<Picker<Self>>,
+        // [zed-webstorm] cx нужен для блока действий WebStorm
+        cx: &mut Context<Picker<Self>>,
     ) -> Option<Div> {
         let editor = editor.as_any().downcast_ref::<Entity<Editor>>().unwrap();
         let editor_start = matches!(self.editor_position(), PickerEditorPosition::Start);
@@ -1346,6 +1358,10 @@ impl PickerDelegate for BranchListDelegate {
                 .when(editor_start, |this| {
                     this.child(Divider::horizontal())
                         .when_some(warning_banner(), |this, banner| this.child(banner))
+                        // [zed-webstorm] Update Project…, Commit…, Push…, New Branch… под полем поиска
+                        .when_some(webstorm::render_top_actions(self, cx), |this, actions| {
+                            this.child(actions)
+                        })
                 }),
         )
     }
@@ -1387,6 +1403,8 @@ impl PickerDelegate for BranchListDelegate {
     fn has_another_open_menu(&self, window: &Window, cx: &App) -> bool {
         self.branch_filter_menu_handle.is_deployed()
             || self.branch_filter_menu_handle.is_focused(window, cx)
+            // [zed-webstorm] подменю ветки забирает фокус — пикер не должен закрываться
+            || self.webstorm.is_menu_open()
     }
 
     fn match_count(&self) -> usize {
@@ -1489,6 +1507,11 @@ impl PickerDelegate for BranchListDelegate {
                         }
                         picker.delegate.last_query = query;
                         return;
+                    }
+
+                    // [zed-webstorm] в режиме «New Branch…» ветки прячем: остаётся «Create Branch: …»
+                    if picker.delegate.webstorm.is_new_branch_mode() {
+                        matches.clear();
                     }
 
                     if !picker.delegate.is_select_only()
@@ -1611,7 +1634,8 @@ impl PickerDelegate for BranchListDelegate {
                 let from_branch = if secondary {
                     self.default_branch.clone()
                 } else {
-                    None
+                    // [zed-webstorm] база из «New Branch from '…'…» (None — от текущей ветки)
+                    self.webstorm.new_branch_base()
                 };
                 self.create_branch(from_branch, name.into(), window, cx);
             }
@@ -1712,6 +1736,11 @@ impl PickerDelegate for BranchListDelegate {
                     .into_any_element()
             }
         };
+
+        // [zed-webstorm] элементы строки WebStorm готовим до замыканий, которые захватывают cx
+        let webstorm_row_extras = webstorm::render_branch_row_extras(self, ix, entry, cx);
+        let webstorm_secondary_click = (!self.is_select_only() && entry.as_branch().is_some())
+            .then(|| webstorm::branch_row_secondary_click_handler(ix, cx));
 
         let focus_handle = self.focus_handle.clone();
         let picker = cx.entity();
@@ -1814,7 +1843,10 @@ impl PickerDelegate for BranchListDelegate {
                                         format!("Based off {url}")
                                     }
                                     Entry::NewBranch { .. } => {
-                                        if let Some(current_branch) =
+                                        // [zed-webstorm] база, выбранная в подменю ветки
+                                        if let Some(base) = self.webstorm.new_branch_base() {
+                                            format!("Based off {base}")
+                                        } else if let Some(current_branch) =
                                             self.repo.as_ref().and_then(|repo| {
                                                 repo.read(cx).branch.as_ref().map(|b| b.name())
                                             })
@@ -1924,8 +1956,14 @@ impl PickerDelegate for BranchListDelegate {
                                     })
                                 },
                             ),
-                    ),
+                    )
+                    // [zed-webstorm] стрелки ahead/behind, upstream и «›» подменю ветки
+                    .children(webstorm_row_extras),
             )
+            // [zed-webstorm] правый клик по ветке открывает её подменю
+            .when_some(webstorm_secondary_click, |this, handler| {
+                this.on_secondary_mouse_down(handler)
+            })
             .when(
                 !self.is_select_only() && !is_new_items && !is_head_branch,
                 |this| {

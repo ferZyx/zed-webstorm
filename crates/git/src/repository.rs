@@ -866,6 +866,18 @@ pub trait GitRepository: Send + Sync {
         force: bool,
     ) -> BoxFuture<'_, Result<()>>;
 
+    /// [zed-webstorm] Сливает ветку `branch` в текущую (`git merge --no-edit`).
+    /// Реализация по умолчанию возвращает ошибку: поддержка есть только у локального git.
+    fn merge_branch(&self, branch: String) -> BoxFuture<'_, Result<()>> {
+        async move { anyhow::bail!("merging branch '{branch}' is not supported here") }.boxed()
+    }
+
+    /// [zed-webstorm] Перебазирует текущую ветку на `onto` (`git rebase`).
+    /// Реализация по умолчанию возвращает ошибку: поддержка есть только у локального git.
+    fn rebase_onto(&self, onto: String) -> BoxFuture<'_, Result<()>> {
+        async move { anyhow::bail!("rebasing onto '{onto}' is not supported here") }.boxed()
+    }
+
     fn worktrees(&self) -> BoxFuture<'_, Result<Vec<Worktree>>>;
 
     /// Returns the creation time of a linked worktree's git metadata
@@ -2523,6 +2535,34 @@ impl GitRepository for RealGitRepository {
                 let git_binary = git_binary?;
                 let flag = delete_branch_flag(is_remote, force);
                 git_binary.run(&["branch", flag, &name]).await?;
+                anyhow::Ok(())
+            })
+            .boxed()
+    }
+
+    /// [zed-webstorm] `git merge --no-edit <branch>`: без открытия редактора сообщения.
+    /// При конфликтах git завершится с ошибкой, текст stdout/stderr уйдёт в ошибку.
+    fn merge_branch(&self, branch: String) -> BoxFuture<'_, Result<()>> {
+        let git_binary = self.git_binary_in_worktree();
+
+        self.executor
+            .spawn(async move {
+                let git_binary = git_binary?;
+                git_binary.run(&["merge", "--no-edit", &branch]).await?;
+                anyhow::Ok(())
+            })
+            .boxed()
+    }
+
+    /// [zed-webstorm] `git rebase <onto>`: перебазирует текущую ветку.
+    /// При конфликтах rebase остаётся незавершённым, текст ошибки git уйдёт пользователю.
+    fn rebase_onto(&self, onto: String) -> BoxFuture<'_, Result<()>> {
+        let git_binary = self.git_binary_in_worktree();
+
+        self.executor
+            .spawn(async move {
+                let git_binary = git_binary?;
+                git_binary.run(&["rebase", &onto]).await?;
                 anyhow::Ok(())
             })
             .boxed()
