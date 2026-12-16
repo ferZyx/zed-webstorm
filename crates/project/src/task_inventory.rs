@@ -490,6 +490,21 @@ impl Inventory {
         })
     }
 
+    /// [zed-webstorm] Синхронно отдаёт задачи из `.zed/tasks.json` указанных worktree и из
+    /// глобального `tasks.json` — для списка run-конфигураций в заголовке окна.
+    /// Синхронно, чтобы список можно было перечитать прямо в момент открытия меню.
+    pub fn user_task_templates(
+        &self,
+        worktrees: impl IntoIterator<Item = WorktreeId>,
+    ) -> Vec<(TaskSourceKind, TaskTemplate)> {
+        let mut templates = worktrees
+            .into_iter()
+            .flat_map(|worktree| self.worktree_templates_from_settings(worktree))
+            .collect::<Vec<_>>();
+        templates.extend(self.global_templates_from_settings());
+        templates
+    }
+
     /// Pulls its task sources relevant to the worktree and the language given and resolves them with the [`TaskContexts`] given.
     /// Joins the new resolutions with the resolved tasks that were used (spawned) before,
     /// orders them so that the most recently used come first, all equally used ones are ordered so that the most specific tasks come first.

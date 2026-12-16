@@ -23,7 +23,7 @@ metadata:
 
 ### Run-конфигурации в заголовке — коммит `feat(title_bar): список run-конфигураций…`
 
-Выпадающий список + кнопка ▶ на основе Zed tasks: конфигурации = пользовательские задачи из `.zed/tasks.json` проекта и глобального `tasks.json`; ▶ запускает выбранную, «All Tasks…» открывает модалку всех задач. Код целиком в `crates/tasks_ui/src/run_toolbar.rs#RunToolbar`, подключение — `crates/tasks_ui/src/tasks_ui.rs` и `crates/title_bar/src/title_bar.rs` (+ зависимость в `crates/title_bar/Cargo.toml`).
+Выпадающий список + кнопка ▶ на основе Zed tasks: конфигурации = пользовательские задачи из `.zed/tasks.json` проекта и глобального `tasks.json`; ▶ запускает выбранную, «All Tasks…» открывает модалку всех задач. Код целиком в `crates/tasks_ui/src/run_toolbar.rs#RunToolbar`, подключение — `crates/tasks_ui/src/tasks_ui.rs` и `crates/title_bar/src/title_bar.rs` (+ зависимость в `crates/title_bar/Cargo.toml`). Список собирается синхронно из всех видимых worktree через `Inventory::user_task_templates` (наш метод в `crates/project/src/task_inventory.rs`) и перечитывается при открытии меню; inventory при загрузке `.zed/tasks.json` не вызывает notify, поэтому есть периодический refresh первые 30 с и реакция на `project::Event::HideToast` «local-tasks-…». У пункта списка: клик — выбрать, ▶ справа или Alt-клик — запустить; запуск идёт через `schedule_task` с контекстом worktree задачи. Скрипты package.json (языковые задачи) в список не входят — они требуют открытого буфера.
 
 ### Git Log в нижней панели — коммит `feat(git_ui): панель Git Log в нижнем доке…`
 
