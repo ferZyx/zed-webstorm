@@ -1,6 +1,7 @@
 //! [zed-webstorm] Панель «Git» в нижнем доке, как вкладка Log в WebStorm (⌘9):
-//! слева дерево веток (поиск, HEAD, Local, Remote), справа граф коммитов `GitGraph`
-//! с поиском, колонками и деталями коммита. Клик по ветке фильтрует лог.
+//! слева дерево веток (поиск, All, HEAD, Local, Remote), справа граф коммитов `GitGraph`
+//! с поиском, колонками и деталями коммита. Клик по ветке фильтрует лог, клик по
+//! заголовку Local/Remote или папке сворачивает/разворачивает узел.
 
 use std::collections::BTreeMap;
 
@@ -121,6 +122,8 @@ impl BranchFolder {
 
 /// [zed-webstorm] Строка плоского представления дерева веток.
 enum BranchRow {
+    /// Фильтр «все ветки».
+    All,
     Head,
     Group {
         group: BranchGroup,
@@ -329,6 +332,7 @@ impl GitLogPanel {
 
         let mut rows = Vec::new();
         if !is_filtering {
+            rows.push(BranchRow::All);
             rows.push(BranchRow::Head);
         }
         for (group, folder) in [(BranchGroup::Local, local), (BranchGroup::Remote, remote)] {
@@ -382,6 +386,19 @@ impl GitLogPanel {
     /// [zed-webstorm] Рисует одну строку дерева веток.
     fn render_row(&self, ix: usize, row: BranchRow, cx: &mut Context<Self>) -> AnyElement {
         match row {
+            BranchRow::All => ListItem::new(("git-log-all", ix))
+                .spacing(ListItemSpacing::Sparse)
+                .toggle_state(self.selection == BranchSelection::All)
+                .start_slot(
+                    Icon::new(IconName::ListTree)
+                        .size(IconSize::Small)
+                        .color(Color::Muted),
+                )
+                .child(Label::new("All Branches").size(LabelSize::Small))
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.select(BranchSelection::All, cx);
+                }))
+                .into_any_element(),
             BranchRow::Head => {
                 let current_branch = self
                     .graph_repo_id
@@ -415,14 +432,15 @@ impl GitLogPanel {
                 ListItem::new(("git-log-group", ix))
                     .spacing(ListItemSpacing::Sparse)
                     .toggle(expanded)
-                    .on_toggle(cx.listener(move |this, _, _, cx| {
-                        this.toggle_collapsed(key.clone(), cx);
+                    .on_toggle(cx.listener({
+                        let key = key.clone();
+                        move |this, _, _, cx| this.toggle_collapsed(key.clone(), cx)
                     }))
-                    // Клик по заголовку группы — лог всех веток
-                    .toggle_state(self.selection == BranchSelection::All)
                     .child(Label::new(group.label()).size(LabelSize::Small))
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.select(BranchSelection::All, cx);
+                    // Клик по заголовку группы, как в WebStorm, сворачивает/разворачивает её;
+                    // фильтр «все ветки» — отдельный узел All Branches
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.toggle_collapsed(key.clone(), cx);
                     }))
                     .into_any_element()
             }

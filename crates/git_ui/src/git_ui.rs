@@ -49,6 +49,8 @@ mod diff_multibuffer;
 // [zed-webstorm] навигация в диффах как в WebStorm (↑↓, карандаш, файлы, счётчик)
 pub mod diff_navigation;
 pub mod git_graph;
+// [zed-webstorm] раскладка панели деталей коммита (файлы сверху, информация снизу)
+mod git_graph_details;
 // [zed-webstorm] панель Git Log в нижнем доке
 pub mod git_log_panel;
 pub mod git_panel;

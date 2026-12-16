@@ -268,8 +268,10 @@ impl ChangedFileEntry {
             commit_sha.to_string(),
             repository.clone(),
             workspace.clone(),
+            // [zed-webstorm] Открываем весь коммит с прокруткой к файлу (как в WebStorm),
+            // а не коммит, урезанный до одного файла: тогда ←/→ и F7 ходят по всем файлам.
             CommitViewOptions {
-                file_filter: Some(self.repo_path.clone()),
+                reveal_file: Some(self.repo_path.clone()),
                 ..Default::default()
             },
             window,
@@ -318,7 +320,11 @@ impl ChangedFileEntry {
             })
             .on_click({
                 let entry = self.clone();
-                move |_, window, cx| {
+                move |event, window, cx| {
+                    // [zed-webstorm] Второй клик двойного клика не переоткрывает уже открытый дифф
+                    if event.click_count() > 1 {
+                        return;
+                    }
                     entry.open_in_commit_view(&commit_sha, &repository, &workspace, window, cx);
                 }
             })
@@ -3210,13 +3216,9 @@ impl GitGraph {
                 cx.notify();
             }));
 
-        v_flex()
-            .min_w(px(300.))
-            .h_full()
-            .bg(cx.theme().colors().editor_background)
-            .flex_basis(DefiniteLength::Fraction(
-                self.commit_details_split_state.read(cx).right_ratio(),
-            ))
+        // [zed-webstorm] Панель деталей как в WebStorm: сверху файлы, снизу информация о
+        // коммите со своим скроллом (раскладка — в git_graph_details.rs).
+        let info_section = v_flex()
             .child(
                 v_flex()
                     .relative()
@@ -3466,8 +3468,9 @@ impl GitGraph {
                     }),
             )
             .child(Divider::horizontal())
-            .child(self.render_commit_message(window, cx))
-            .child(Divider::horizontal())
+            .child(self.render_commit_message(window, cx));
+        // [zed-webstorm] Верхняя область — дерево изменённых файлов коммита.
+        let files_section = v_flex()
             .child(
                 v_flex()
                     .min_w_0()
@@ -3599,7 +3602,9 @@ impl GitGraph {
                             })
                             .vertical_scrollbar_for(&self.changed_files_scroll_handle, window, cx),
                     ),
-            )
+            );
+        // [zed-webstorm] Кнопка View Commit — внизу области информации.
+        let info_section = info_section
             .child(Divider::horizontal())
             .child(
                 h_flex().p_1p5().w_full().child(
@@ -3615,8 +3620,14 @@ impl GitGraph {
                             this.open_selected_commit_view(window, cx);
                         })),
                 ),
-            )
-            .into_any_element()
+            );
+        crate::git_graph_details::render_commit_details_split(
+            files_section,
+            info_section,
+            self.commit_details_split_state.read(cx).right_ratio(),
+            window,
+            cx,
+        )
     }
 
     fn render_graph_canvas(&self, window: &Window, cx: &mut Context<GitGraph>) -> impl IntoElement {
