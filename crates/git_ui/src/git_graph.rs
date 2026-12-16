@@ -2571,6 +2571,18 @@ impl GitGraph {
         }
     }
 
+    /// [zed-webstorm] Меняет источник лога (все ветки / одна ветка) и перезагружает граф.
+    /// Нужен панели Git Log: клик по ветке слева фильтрует коммиты. Раскладка колонок
+    /// задаётся в `new`, поэтому переключать на `LogSource::Path` этим методом не стоит.
+    pub fn set_log_source(&mut self, log_source: LogSource, cx: &mut Context<Self>) {
+        if log_source != self.log_source {
+            self.log_source = log_source;
+            // Выделенный коммит может не попасть в новый лог — сбрасываем выделение
+            self.clear_selection();
+            self.invalidate_state(cx);
+        }
+    }
+
     pub fn select_commit_by_sha(&mut self, sha: impl TryInto<Oid>, cx: &mut Context<Self>) {
         fn inner(this: &mut GitGraph, oid: Oid, cx: &mut Context<GitGraph>) {
             let Some(selected_repository) = this.get_repository(cx) else {
