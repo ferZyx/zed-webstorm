@@ -3141,8 +3141,9 @@ impl Editor {
             .render_git_blame_gutter(cx)
             .then(|| {
                 if let Some(blame) = self.blame.as_ref() {
+                    // [zed-webstorm] ширина колонки blame — по короткому имени автора, как в WebStorm
                     let max_author_length =
-                        blame.update(cx, |blame, cx| blame.max_author_length(cx));
+                        blame.update(cx, |blame, cx| blame.max_short_author_length(cx));
                     Some(max_author_length)
                 } else {
                     None

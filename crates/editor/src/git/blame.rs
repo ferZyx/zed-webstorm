@@ -26,6 +26,9 @@ use sum_tree::SumTree;
 use text::BufferId;
 use workspace::Workspace;
 
+// [zed-webstorm] данные blame для колонки и автора блока «как в WebStorm»
+mod webstorm;
+
 #[derive(Clone, Debug, Default)]
 pub struct GitBlameEntry {
     pub rows: u32,

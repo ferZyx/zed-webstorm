@@ -1,3 +1,5 @@
+// [zed-webstorm] автор блока кода (Code Vision) справа от объявлений
+mod code_author;
 mod header;
 mod mouse;
 
@@ -9530,6 +9532,22 @@ impl Element for EditorElement {
                         line_height,
                         em_width,
                         style,
+                        window,
+                        cx,
+                    );
+                    // [zed-webstorm] автор блока кода (Code Vision) справа от строк объявлений
+                    self.layout_code_authors(
+                        &mut inline_diagnostics,
+                        &row_infos,
+                        &line_layouts,
+                        &crease_trailers,
+                        &row_block_types,
+                        content_origin,
+                        scroll_position,
+                        scroll_pixel_position,
+                        start_row,
+                        line_height,
+                        em_width,
                         window,
                         cx,
                     );

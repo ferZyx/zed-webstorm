@@ -37,6 +37,9 @@ const GIT_BLAME_GUTTER_MARGIN: Rems = rems(0.5);
 const GIT_BLAME_GUTTER_GAP: Rems = rems(0.5);
 const GIT_BLAME_AVATAR_SIZE: Rems = rems(1.);
 
+// [zed-webstorm] колонка blame как в WebStorm
+mod webstorm;
+
 pub struct GitBlameRenderer;
 
 fn format_blame_text(blame_entry: &BlameEntry, style: settings::GitDateStyle, cx: &App) -> String {
@@ -149,6 +152,10 @@ impl BlameRenderer for GitBlameRenderer {
     }
 
     fn max_timestamp_width(&self, cx: &App) -> usize {
+        // [zed-webstorm] дата «ДД.ММ.ГГГГ» вместо относительного времени
+        if webstorm::WEBSTORM_BLAME_GUTTER {
+            return webstorm::max_timestamp_width();
+        }
         if ProjectSettings::get_global(cx).git.blame.date_style == settings::GitDateStyle::Relative
         {
             return editor::MAX_RELATIVE_TIMESTAMP.len();
@@ -161,6 +168,10 @@ impl BlameRenderer for GitBlameRenderer {
     }
 
     fn blame_entry_non_text_width(&self, window: &Window, cx: &App) -> Pixels {
+        // [zed-webstorm] без аватара, только отступы
+        if webstorm::WEBSTORM_BLAME_GUTTER {
+            return webstorm::blame_entry_non_text_width(window);
+        }
         let show_avatar = ProjectSettings::get_global(cx).git.blame.show_avatar;
         let gap_count = if show_avatar { 3. } else { 2. };
         let width = GIT_BLAME_GUTTER_MARGIN.to_pixels(window.rem_size())
@@ -187,6 +198,21 @@ impl BlameRenderer for GitBlameRenderer {
         window: &mut Window,
         cx: &mut App,
     ) -> Option<AnyElement> {
+        // [zed-webstorm] строка blame «ДД.ММ.ГГГГ Фамилия» с фоном по возрасту коммита
+        if webstorm::WEBSTORM_BLAME_GUTTER {
+            return webstorm::render_blame_entry(
+                style,
+                blame_entry,
+                details,
+                tag_names,
+                repository,
+                workspace,
+                editor,
+                ix,
+                GIT_BLAME_MAX_AUTHOR_CHARS_DISPLAYED,
+                cx,
+            );
+        }
         let timestamp = blame_entry_timestamp(
             &blame_entry,
             ProjectSettings::get_global(cx).git.blame.date_style,
