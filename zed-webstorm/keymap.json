@@ -1,0 +1,28 @@
+// Доп. хоткеи поверх раскладки JetBrains (форк Zed WebStorm)
+[
+  {
+    "context": "Workspace",
+    "bindings": {
+      // Cmd+9 — нижняя панель Git (лог веток и коммитов), как в WebStorm
+      "cmd-9": "git_log_panel::ToggleFocus",
+      // Cmd+Alt+9 — сравнить текущую ветку с выбранной
+      "cmd-alt-9": "git_panel::CompareAgainstBase",
+      // Ctrl+Alt+O — список недавних проектов
+      "ctrl-alt-o": "projects::OpenRecent",
+      // Alt+E — недавние файлы (история отдельной секцией)
+      "alt-e": ["file_finder::Toggle", { "separate_history": true }]
+    }
+  },
+  {
+    // Диффы (файл из Commit, коммит из лога, project diff): навигация как в WebStorm
+    "context": "SoloDiff > Editor || CommitDiff > Editor || GitDiff > Editor",
+    "bindings": {
+      "f7": "git::NextDifference",
+      "shift-f7": "git::PreviousDifference",
+      "f4": "git::JumpToSource",
+      "cmd-down": "git::JumpToSource",
+      "ctrl-shift-right": "git::NextDiffFile",
+      "ctrl-shift-left": "git::PreviousDiffFile"
+    }
+  }
+]

@@ -8,14 +8,14 @@ metadata:
 
 ## Запуск
 
-Общий лаунчер `.claude/mcp/start-shared-serena.sh` (копия лаунчера lombard-white с другими портами): один HTTP-процесс Serena на порт, каждая сессия поднимает лёгкий stdio-мост `mcp-remote`, через 30 минут без мостов Serena останавливается. Логи — `/tmp/shared-serena/<hash>/`.
+Общий лаунчер `.claude/mcp/start-shared-serena.sh` (копия общего лаунчера других проектов владельца, со своими портами): один HTTP-процесс Serena на порт, каждая сессия поднимает лёгкий stdio-мост `mcp-remote`, через 30 минут без мостов Serena останавливается. Логи — `/tmp/shared-serena/<hash>/`.
 
 | Клиент | Имя MCP-сервера | Порт | Контекст | Конфиг (локальный, не в git) | Шаблон (в git) |
 |---|---|---|---|---|---|
 | Claude Code | `zed-serena-mcp` | 9141 | `claude-code` | `.mcp.json` | `.mcp.json.example` |
 | Codex | `zed_serena_mcp` | 9139 | `codex` | `.codex/config.toml` | `.codex/config.toml.example` |
 
-Порты выбраны 15.12.2026 как свободные: на машине заняты 9121/9123 (lombard-white, VladiksLED), 9122 (sobes), 9124/9126 (invest), 9131/9133 (android-apps), 9135/9137 (tough-seasons). Новый проект — следующая свободная пара; проверять все `start-shared-serena.sh` в `~/Documents` и `lsof -iTCP -sTCP:LISTEN -P`.
+Порты выбраны 15.12.2026 как свободные: на машине владельца заняты порты 9121–9137 другими проектами. Новый проект — следующая свободная пара; проверять все `start-shared-serena.sh` в `~/Documents` и `lsof -iTCP -sTCP:LISTEN -P`.
 
 `.claude/settings.json` запрещает `initial_instructions` и `onboarding` Serena (свои правила — в `AGENTS.zed-webstorm.md` и памятях) и выключает плагин `serena@claude-plugins-official`, чтобы не было второго инстанса.
 

@@ -6,7 +6,7 @@ metadata:
 ---
 # Форк zed-webstorm
 
-Приватный форк редактора Zed: `origin` = `ferZyx/zed-webstorm` (GitHub, приватный), `upstream` = `zed-industries/zed`. Ветка `main` = стабильный тег upstream + небольшой набор наших коммитов поверх. Базовый тег и процесс переноса — [[upstream-rebase-process]].
+Форк редактора Zed: `origin` = `ferZyx/zed-webstorm` (GitHub, публичный), `upstream` = `zed-industries/zed`. Ветка `main` = стабильный тег upstream + небольшой набор наших коммитов поверх. Базовый тег и процесс переноса — [[upstream-rebase-process]].
 
 ## Цель
 

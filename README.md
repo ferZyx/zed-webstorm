@@ -1,3 +1,43 @@
+<!-- [zed-webstorm] Блок форка. При rebase сохранять как есть; всё ниже — README upstream без изменений. -->
+# Zed WebStorm — форк Zed с интерфейсом как в WebStorm
+
+> A fork of [Zed](https://github.com/zed-industries/zed) that looks and behaves like JetBrains WebStorm (New UI, Dark Purple), with a JetBrains-style Git workflow. Unofficial, not affiliated with Zed Industries or JetBrains.
+
+Быстрый нативный редактор на Rust (≈250 МБ ОЗУ против гигабайт у IntelliJ-платформы), но с привычным интерфейсом WebStorm.
+
+## Что изменено относительно Zed
+
+- **Боковые полоски кнопок панелей**, как в JetBrains: слева сверху Project и Commit, слева снизу Terminal и Git, справа — правые панели.
+- **Project**: шапка с кнопками «Select Opened File» (прицел), Expand All, Collapse All.
+- **Commit**: только текущие изменения (без History), дерево по папкам, клик по файлу — side-by-side дифф, двойной клик — постоянная вкладка; Refresh, Rollback.
+- **Дифф** (текущие изменения и коммиты из лога): ↑/↓ по изменениям (F7/⇧F7, на последнем — переход к следующему файлу), ✎ Jump to Source — рабочий файл на той же строке (F4/⌘↓), ←/→ по файлам (⌃⇧←/⌃⇧→), счётчик «N differences».
+- **Git (нижняя панель, ⌘9)**: дерево веток (HEAD / Local / Remote, поиск), граф коммитов, файлы и детали коммита.
+- **Ветки в заголовке**: стрелки входящих (синяя) и исходящих (зелёная) коммитов; попап веток с Update Project, Commit, Push, New Branch и меню ветки (Checkout, Compare, Merge into Current, Rebase onto, Rename, Delete).
+- **Run-конфигурации** в заголовке: список задач из `.zed/tasks.json` и кнопка ▶.
+- Неотслеживаемые файлы — оранжевые, как Unversioned в JetBrains.
+- AI-функции Zed выключены по умолчанию (`disable_ai`).
+
+План и статус — [`PLAN.zed-webstorm.md`](./PLAN.zed-webstorm.md). Правила для агентов, которые пишут код форка, — [`AGENTS.zed-webstorm.md`](./AGENTS.zed-webstorm.md).
+
+## Сборка (macOS)
+
+```bash
+xcodebuild -downloadComponent MetalToolchain   # если ещё нет
+cargo build --release -p zed                   # первая сборка ~15 мин, target/ ~15–25 ГБ
+```
+
+Бинарник — `target/release/zed`. Рекомендуемые пользовательские настройки (тема Dark Purple, раскладка JetBrains, хоткеи диффа и панелей) — [`zed-webstorm/settings.json`](./zed-webstorm/settings.json) и [`zed-webstorm/keymap.json`](./zed-webstorm/keymap.json): скопировать в `~/.config/zed/`.
+
+## Обновление на новую версию Zed
+
+Наши правки — небольшой набор коммитов поверх стабильного тега upstream, места правок помечены `[zed-webstorm]`. Перенос — скилл `.claude/skills/zed-webstorm-rebase`.
+
+Лицензии — как у Zed (GPL-3.0 для редактора, Apache-2.0 для GPUI), см. ниже.
+
+<!-- [zed-webstorm] Конец блока форка. -->
+
+---
+
 # Zed
 
 [![Zed](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/zed-industries/zed/main/assets/badge/v0.json)](https://zed.dev)
