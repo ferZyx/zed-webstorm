@@ -5158,6 +5158,8 @@ mod persistence {
         match log_source {
             LogSource::All => LOG_SOURCE_ALL,
             LogSource::Branch(_) => LOG_SOURCE_BRANCH,
+            // [zed-webstorm] диапазон сохраняется как ревизия-ветка `from..to`
+            LogSource::Range { .. } => LOG_SOURCE_BRANCH,
             LogSource::Sha(_) => LOG_SOURCE_SHA,
             LogSource::Path(_) => LOG_SOURCE_PATH,
         }
@@ -5168,6 +5170,8 @@ mod persistence {
             LogSource::All => None,
             LogSource::Branch(branch) => Some(branch.to_string()),
             LogSource::Sha(oid) => Some(oid.to_string()),
+            // [zed-webstorm] см. serialize_log_source_type
+            LogSource::Range { from, to } => Some(format!("{from}..{to}")),
             LogSource::Path(path) => Some(path.as_unix_str().to_string()),
         }
     }

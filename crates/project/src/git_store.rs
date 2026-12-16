@@ -11622,6 +11622,11 @@ fn log_source_to_proto(log_source: &LogSource) -> proto::GitLogSource {
             LogSource::All => proto::git_log_source::Source::All(proto::GitLogSourceAll {}),
             LogSource::Branch(branch) => proto::git_log_source::Source::Branch(branch.to_string()),
             LogSource::Sha(sha) => proto::git_log_source::Source::Sha(sha.to_string()),
+            // [zed-webstorm] отдельного варианта в proto нет: `from..to` как ревизия-ветка
+            // git на удалённой стороне понимает так же, как диапазон
+            LogSource::Range { from, to } => {
+                proto::git_log_source::Source::Branch(format!("{from}..{to}"))
+            }
             LogSource::Path(path) => {
                 proto::git_log_source::Source::Path(path.as_unix_str().to_owned())
             }

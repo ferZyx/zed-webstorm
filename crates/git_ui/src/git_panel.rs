@@ -5278,6 +5278,8 @@ impl GitPanel {
                 .is_none()
                 .then(|| branch.name().to_owned().into());
 
+            // [zed-webstorm] HEAD до pull — для уведомления «N commits pulled»
+            let head_before_pull = crate::pull_notification::head_sha(&repo, cx).await;
             let pull = repo.update(cx, |repo, cx| {
                 repo.pull(branch_name, remote.name.clone(), rebase, askpass, cx)
             });
@@ -5286,7 +5288,15 @@ impl GitPanel {
 
             let action = RemoteAction::Pull(remote);
             this.update(cx, |this, cx| match remote_message {
-                Ok(remote_message) => this.show_remote_output(action, remote_message, cx),
+                // [zed-webstorm] уведомление как в WebStorm вместо тоста с выводом git
+                Ok(remote_message) => crate::pull_notification::show_pull_notification(
+                    this.workspace.clone(),
+                    repo.clone(),
+                    head_before_pull,
+                    action,
+                    remote_message,
+                    cx,
+                ),
                 Err(e) => {
                     log::error!("Error while pulling {:?}", e);
                     this.show_error_toast(action.name(), e, cx)

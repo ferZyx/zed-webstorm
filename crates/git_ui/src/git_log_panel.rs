@@ -285,6 +285,11 @@ impl GitLogPanel {
         cx.notify();
     }
 
+    /// [zed-webstorm] Граф панели — уведомление после pull фильтрует его по пришедшим коммитам.
+    pub(crate) fn graph(&self) -> Option<Entity<GitGraph>> {
+        self.graph.clone()
+    }
+
     /// [zed-webstorm] Сворачивает/разворачивает узел дерева веток.
     fn toggle_collapsed(&mut self, key: SharedString, cx: &mut Context<Self>) {
         if !self.collapsed.remove(&key) {

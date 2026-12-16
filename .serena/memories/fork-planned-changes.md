@@ -32,6 +32,13 @@ metadata:
 - Список веток берётся из снапшота `Repository.branch_list` (обновляется по `RepositoryEvent::BranchListChanged`), граф переключается по `GitStoreEvent::ActiveRepositoryChanged`.
 - Позиция панели хранится только в памяти (без настройки), размер по умолчанию 300 px.
 
+### Уведомление после Update Project — коммит `feat(git_ui): уведомление после Update Project…`
+
+Успешный pull показывает вместо тоста upstream уведомление «Project updated: N files updated in M commits» (без строки файлов при rebase — «M commits pulled») с кнопками View Commits и Show Output (прежняя вкладка «Output from git pull»); если HEAD не сдвинулся — тост «All files are up-to-date». View Commits открывает панель Git Log с `LogSource::Range { from, to }` (= `git log from..to`). Ошибки pull — штатный `show_error_toast`. Код целиком в `crates/git_ui/src/pull_notification.rs`; в upstream: `crates/git_ui/src/git_panel.rs#GitPanel.pull` (HEAD до pull + вызов вместо `show_remote_output`), `LogSource::Range` в `crates/git/src/repository.rs`, ветки match в `git_store.rs#log_source_to_proto` и `git_graph.rs` (сериализация), аксессор `GitLogPanel.graph`, `mod` в `git_ui.rs`.
+
+- В proto и в сохранённом состоянии графа `Range` пишется как `Branch("from..to")` — git понимает ревизию-диапазон так же, proto не тронут.
+- Число коммитов берётся из кэша графа репозитория (`Repository::graph_data` + событие `GitGraphEvent::FullyLoaded`), ждём до 10 с, иначе текст без числа. Выделение в дереве веток панели при этом не меняется.
+
 ### Ветки в заголовке и попап веток — коммит `feat(git_ui): ветки как в WebStorm…`
 
 Как VCS-виджет WebStorm. В заголовке после имени ветки — синяя ↓ (behind) и зелёная ↑ (ahead) с тултипом «N incoming / N outgoing commits»: `crates/title_bar/src/branch_sync_indicator.rs`, подключение в `crates/title_bar/src/title_bar.rs#render_worktree_and_branch`. Попап веток (`git::Branch`, клик по ветке в заголовке): под поиском действия Update Project… (`git::Pull`), Commit… (`git_panel::FocusEditor`), Push… (`git::Push`), New Branch…; у локальных веток стрелки ahead/behind + upstream серым + «›»; «›» или правый клик — подменю ветки (Checkout, New Branch from, Compare, Show Diff, Rebase, Merge, Rename, Delete; для текущей — New Branch from Current, Update, Push, Rename). Код целиком в `crates/git_ui/src/branch_picker/webstorm.rs` (дочерний модуль, видит приватные поля делегата); в `crates/git_ui/src/branch_picker.rs` только точки подключения с маркерами. Git-слой: `GitRepository::merge_branch`/`rebase_onto` (`crates/git/src/repository.rs`, по умолчанию ошибка — Fake не тронут), `Repository::merge_branch`/`rebase_onto` (`crates/project/src/git_store.rs`, для remote-проектов ошибка, proto не тронут).

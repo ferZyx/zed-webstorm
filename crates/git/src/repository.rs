@@ -721,6 +721,9 @@ pub enum LogSource {
     Branch(SharedString),
     Sha(Oid),
     Path(RepoPath),
+    /// [zed-webstorm] Коммиты диапазона `from..to` (есть в `to`, нет в `from`): так панель
+    /// Git Log показывает только коммиты, пришедшие при Update Project (git pull).
+    Range { from: Oid, to: Oid },
 }
 
 impl LogSource {
@@ -735,6 +738,8 @@ impl LogSource {
             ],
             LogSource::Branch(branch) => vec![Cow::Borrowed(branch.as_str())],
             LogSource::Sha(oid) => vec![Cow::Owned(oid.to_string())],
+            // [zed-webstorm] диапазон коммитов для уведомления после pull
+            LogSource::Range { from, to } => vec![Cow::Owned(format!("{from}..{to}"))],
             LogSource::Path(path) => vec![
                 Cow::Borrowed("--follow"),
                 Cow::Borrowed("--"),
