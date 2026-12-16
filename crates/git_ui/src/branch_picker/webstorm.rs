@@ -22,7 +22,7 @@ use util::ResultExt;
 
 use super::{BranchListDelegate, Entry, PickerState};
 use crate::branch_compare_view::BranchCompareView;
-use crate::branch_diff::BranchDiff;
+use crate::working_tree_compare_panel::WorkingTreeComparePanel;
 
 /// [zed-webstorm] Состояние WebStorm-расширений в делегате списка веток.
 #[derive(Default)]
@@ -630,7 +630,7 @@ fn apply_branch_menu_action(
             open_branch_compare(picker, branch, window, cx);
         }
         BranchMenuAction::ShowDiffWithWorkingTree => {
-            open_branch_diff(picker, branch, window, cx);
+            open_working_tree_compare(picker, branch, window, cx);
         }
         BranchMenuAction::MergeIntoCurrent => {
             run_merge_or_rebase(picker, MergeKind::Merge, branch, window, cx);
@@ -676,9 +676,9 @@ fn open_branch_compare(
     });
 }
 
-/// [zed-webstorm] Открывает BranchDiff выбранной ветки («Show Diff with Working Tree»):
-/// рабочий каталог против merge-base с выбранной веткой.
-fn open_branch_diff(
+/// [zed-webstorm] «Show Diff with Working Tree»: панель в левом доке со списком файлов,
+/// отличающихся между рабочим каталогом и вершиной выбранной ветки.
+fn open_working_tree_compare(
     picker: &mut Picker<BranchListDelegate>,
     branch: &Branch,
     window: &mut Window,
@@ -688,16 +688,13 @@ fn open_branch_diff(
         return;
     };
     let workspace = picker.delegate.workspace.clone();
-    let base_ref: SharedString = branch.name().to_string().into();
+    let branch_name: SharedString = branch.name().to_string().into();
     cx.emit(DismissEvent);
-    // Откладываем, чтобы открыть вкладку уже вне обновления сущности пикера.
+    // Откладываем, чтобы открыть панель уже вне обновления сущности пикера.
     window.defer(cx, move |window, cx| {
         workspace
             .update(cx, |workspace, cx| {
-                let project = workspace.project().clone();
-                BranchDiff::deploy_branch_diff_with_base_ref(
-                    workspace, project, repo, base_ref, None, None, window, cx,
-                );
+                WorkingTreeComparePanel::deploy(workspace, repo, branch_name, window, cx);
             })
             .log_err();
     });

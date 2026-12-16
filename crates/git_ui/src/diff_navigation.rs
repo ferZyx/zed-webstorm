@@ -9,7 +9,10 @@
 //! показывает подсказку «Press again to go to the next file», второе
 //! открывает следующий файл (то же для ↑ на первом изменении).
 
-use crate::{commit_view::CommitView, git_panel::GitStatusEntry, solo_diff_view::SoloDiffView};
+use crate::{
+    commit_view::CommitView, git_panel::GitStatusEntry, solo_diff_view::SoloDiffView,
+    working_tree_diff_view::WorkingTreeDiffView,
+};
 use editor::{
     DiffStyleControls, Direction, Editor, SelectionEffects, SplittableEditor, scroll::Autoscroll,
 };
@@ -108,6 +111,8 @@ pub(crate) enum DiffViewHandle {
     Solo(Entity<SoloDiffView>),
     /// Коммит (или stash) из лога: несколько файлов в одном мультибуфере.
     Commit(Entity<CommitView>),
+    /// Файл из панели «Changes Between <ветка> and Working Tree».
+    WorkingTree(Entity<WorkingTreeDiffView>),
 }
 
 impl DiffViewHandle {
@@ -115,6 +120,8 @@ impl DiffViewHandle {
     fn from_item(item: &dyn ItemHandle, cx: &App) -> Option<Self> {
         if let Some(solo) = item.act_as::<SoloDiffView>(cx) {
             Some(Self::Solo(solo))
+        } else if let Some(working_tree) = item.act_as::<WorkingTreeDiffView>(cx) {
+            Some(Self::WorkingTree(working_tree))
         } else {
             item.act_as::<CommitView>(cx).map(Self::Commit)
         }
@@ -125,6 +132,7 @@ impl DiffViewHandle {
         match self {
             Self::Solo(view) => view.entity_id(),
             Self::Commit(view) => view.entity_id(),
+            Self::WorkingTree(view) => view.entity_id(),
         }
     }
 
@@ -133,6 +141,7 @@ impl DiffViewHandle {
         match self {
             Self::Solo(view) => view.read(cx).splittable_editor().clone(),
             Self::Commit(view) => view.read(cx).splittable_editor().clone(),
+            Self::WorkingTree(view) => view.read(cx).splittable_editor().clone(),
         }
     }
 
@@ -146,6 +155,7 @@ impl DiffViewHandle {
         match self {
             Self::Solo(view) => view.read(cx).workspace_handle().clone(),
             Self::Commit(view) => view.read(cx).workspace_handle().clone(),
+            Self::WorkingTree(view) => view.read(cx).workspace_handle().clone(),
         }
     }
 
@@ -154,6 +164,7 @@ impl DiffViewHandle {
         match self {
             Self::Solo(view) => view.update(cx, |_, cx| cx.notify()),
             Self::Commit(view) => view.update(cx, |_, cx| cx.notify()),
+            Self::WorkingTree(view) => view.update(cx, |_, cx| cx.notify()),
         }
     }
 }
@@ -333,6 +344,7 @@ fn difference_count_label(count: usize) -> SharedString {
 fn has_adjacent_file(view: &DiffViewHandle, direction: Direction, cx: &App) -> bool {
     match view {
         DiffViewHandle::Solo(solo) => adjacent_solo_entry(solo, direction, cx).is_some(),
+        DiffViewHandle::WorkingTree(view) => view.read(cx).adjacent_entry(direction, cx).is_some(),
         DiffViewHandle::Commit(_) => {
             let editor = view.rhs_editor(cx);
             let editor = editor.read(cx);
@@ -358,6 +370,16 @@ fn file_buttons_state(view: &DiffViewHandle, cx: &App) -> Option<(bool, bool)> {
             Some((
                 adjacent_solo_index(&entries, current, Direction::Prev).is_some(),
                 adjacent_solo_index(&entries, current, Direction::Next).is_some(),
+            ))
+        }
+        DiffViewHandle::WorkingTree(view) => {
+            let view = view.read(cx);
+            if view.entry_count(cx) <= 1 {
+                return None;
+            }
+            Some((
+                view.adjacent_entry(Direction::Prev, cx).is_some(),
+                view.adjacent_entry(Direction::Next, cx).is_some(),
             ))
         }
         DiffViewHandle::Commit(_) => {
@@ -389,6 +411,9 @@ fn go_to_adjacent_file(
     match &view {
         DiffViewHandle::Solo(solo) => {
             open_adjacent_solo_diff(solo, direction, landing, window, cx);
+        }
+        DiffViewHandle::WorkingTree(working_tree) => {
+            open_adjacent_working_tree_file(working_tree, direction, landing, window, cx);
         }
         DiffViewHandle::Commit(_) => {
             go_to_adjacent_commit_file(&view, direction, landing, window, cx);
@@ -615,6 +640,46 @@ fn close_replaced_solo_diff(
     });
 }
 
+/// [zed-webstorm] Открывает соседний файл панели «Changes Between … and Working Tree»
+/// в той же вкладке; при переходе назад курсор ставится на последнее изменение.
+fn open_adjacent_working_tree_file(
+    working_tree: &Entity<WorkingTreeDiffView>,
+    direction: Direction,
+    landing: FileLanding,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    let Some(load) =
+        working_tree.update(cx, |view, cx| view.open_adjacent(direction, window, cx))
+    else {
+        return;
+    };
+    let view = DiffViewHandle::WorkingTree(working_tree.clone());
+    let workspace = view.workspace(cx);
+    let task = window.spawn(cx, async move |cx| {
+        load.await?;
+        cx.update(|window, cx| {
+            if landing == FileLanding::LastChange {
+                let editor = view.rhs_editor(cx);
+                let last_hunk = editor
+                    .read(cx)
+                    .buffer()
+                    .read(cx)
+                    .snapshot(cx)
+                    .diff_hunks()
+                    .last()
+                    .map(|hunk| (hunk.row_range.start, hunk.buffer_id));
+                if let Some((row, buffer_id)) = last_hunk {
+                    select_row(&editor, row, buffer_id, window, cx);
+                }
+            }
+            focus_diff(&view, window, cx);
+        })?;
+        anyhow::Ok(())
+    });
+    task.detach_and_notify_err(workspace, window, cx);
+}
+
 // ---------------------------------------------------------------------------
 // Jump to Source
 // ---------------------------------------------------------------------------
@@ -657,6 +722,16 @@ fn jump_to_source(view: DiffViewHandle, window: &mut Window, cx: &mut App) {
     let target = match &view {
         DiffViewHandle::Solo(solo) => solo_jump_target(solo, point, cx),
         DiffViewHandle::Commit(commit) => commit_jump_target(commit, &editor, buffer_id, point, cx),
+        DiffViewHandle::WorkingTree(working_tree) => {
+            let working_tree = working_tree.read(cx);
+            working_tree
+                .working_project_path(cx)
+                .map(|project_path| JumpTarget {
+                    project_path,
+                    point,
+                    shown_text: working_tree.shown_text_if_not_working(cx),
+                })
+        }
     };
     let Some(target) = target else {
         return;
@@ -806,6 +881,9 @@ fn observe_diff_view<T: 'static>(view: &DiffViewHandle, cx: &mut Context<T>) -> 
         DiffViewHandle::Solo(solo) => subscriptions.push(cx.observe(solo, |_, _, cx| cx.notify())),
         DiffViewHandle::Commit(commit) => {
             subscriptions.push(cx.observe(commit, |_, _, cx| cx.notify()))
+        }
+        DiffViewHandle::WorkingTree(working_tree) => {
+            subscriptions.push(cx.observe(working_tree, |_, _, cx| cx.notify()))
         }
     }
     subscriptions

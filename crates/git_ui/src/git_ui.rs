@@ -74,6 +74,9 @@ pub mod staged_diff;
 pub mod stash_picker;
 pub mod text_diff_view;
 pub mod unstaged_diff;
+// [zed-webstorm] «Show Diff with Working Tree»: панель сравнения с веткой и вкладка диффа файла
+pub mod working_tree_compare_panel;
+mod working_tree_diff_view;
 
 pub use blame_ui::GitBlameStatus;
 pub use conflict_view::MergeConflictIndicator;
@@ -88,6 +91,8 @@ pub fn init(cx: &mut App) {
     git_log_panel::init(cx);
     // [zed-webstorm] действие git::CompareBranches
     branch_compare_view::init(cx);
+    // [zed-webstorm] действия панели сравнения рабочего дерева с веткой
+    working_tree_compare_panel::init(cx);
 
     git_ui_core::set_branch_picker_builder(
         |workspace, repository, window, cx| {
