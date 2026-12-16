@@ -8884,6 +8884,26 @@ impl Element for EditorElement {
                     };
                     let drag_highlight_color = colors.editor_active_line_background;
                     let drag_border_color = colors.border_focused;
+                    // [zed-webstorm] В side-by-side диффе строки изменённого блока (modified) на обеих
+                    // сторонах красим фоном `modified.background`, как синие блоки WebStorm
+                    let modified_diff_hunk_background = cx.theme().status().modified_background;
+                    let modified_diff_hunk_rows: Vec<Range<DisplayRow>> =
+                        if self.split_side.is_some() {
+                            let folded_buffers = self.editor.read(cx).folded_buffers(cx);
+                            snapshot
+                                .display_diff_hunks_for_rows(start_row..end_row, folded_buffers)
+                                .filter_map(|hunk| match hunk {
+                                    DisplayDiffHunk::Unfolded {
+                                        status,
+                                        display_row_range,
+                                        ..
+                                    } if status.is_modified() => Some(display_row_range),
+                                    _ => None,
+                                })
+                                .collect()
+                        } else {
+                            Vec::new()
+                        };
 
                     for (ix, row_info) in row_infos.iter().enumerate() {
                         let Some(diff_status) = row_info.diff_status else {
@@ -8906,8 +8926,18 @@ impl Element for EditorElement {
                             type_id: None,
                         };
 
+                        // [zed-webstorm] Синий фон для строк изменённого блока в side-by-side
+                        let row = start_row + DisplayRow(ix as u32);
+                        let filled_background = if modified_diff_hunk_rows
+                            .iter()
+                            .any(|rows| rows.contains(&row))
+                        {
+                            modified_diff_hunk_background
+                        } else {
+                            diff_hunk_colors.filled_background
+                        };
                         let filled_highlight = LineHighlight {
-                            background: solid_background(diff_hunk_colors.filled_background),
+                            background: solid_background(filled_background),
                             border: None,
                             include_gutter: true,
                             type_id: None,

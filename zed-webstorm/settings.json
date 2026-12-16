@@ -10,6 +10,20 @@
   },
   "icon_theme": "JetBrains New UI Icons (Dark)",
 
+  // Цвета диффа как в WebStorm (Dark Purple): фоны блоков, подсветка слов, метки в гуттере и на полосе справа
+  "theme_overrides": {
+    "Dark Purple": {
+      "editor.diff_hunk.added.background": "#1E4723",   // вставленные строки
+      "editor.diff_hunk.deleted.background": "#474754", // удалённые строки
+      "modified.background": "#135280",                 // изменённый блок в side-by-side (обе стороны)
+      "version_control.word_added": "#1F6FB0",          // изменённые слова — насыщеннее блока
+      "version_control.word_deleted": "#1F6FB0",
+      "version_control.added": "#42A651",               // метки гуттера и полосы прокрутки
+      "version_control.modified": "#3399FF",
+      "version_control.deleted": "#BABAD9"
+    }
+  },
+
   // Расширения ставятся автоматически при первом запуске
   "auto_install_extensions": {
     "dark-purple-theme": true,
