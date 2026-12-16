@@ -1475,6 +1475,10 @@ fn initialize_pane(
         pane.toolbar().update(cx, |toolbar, cx| {
             let multibuffer_hint = cx.new(|_| MultibufferHint::new());
             toolbar.add_item(multibuffer_hint, window, cx);
+            // [zed-webstorm] тулбар навигации в диффах как в WebStorm (↑↓ ✎ ←→ split/unified)
+            let diff_navigation_toolbar =
+                cx.new(git_ui::diff_navigation::DiffNavigationToolbar::new);
+            toolbar.add_item(diff_navigation_toolbar, window, cx);
             let solo_diff_style_toolbar = cx.new(SoloDiffStyleToolbar::new);
             toolbar.add_item(solo_diff_style_toolbar, window, cx);
             let file_diff_style_toolbar = cx.new(FileDiffStyleToolbar::new);
@@ -1525,6 +1529,10 @@ fn initialize_pane(
             toolbar.add_item(solo_diff_git_toolbar, window, cx);
             let commit_view_toolbar = cx.new(|_| CommitViewToolbar::new());
             toolbar.add_item(commit_view_toolbar, window, cx);
+            // [zed-webstorm] серый счётчик «N differences» справа в тулбаре диффа
+            let diff_differences_counter =
+                cx.new(git_ui::diff_navigation::DiffDifferencesCounter::new);
+            toolbar.add_item(diff_differences_counter, window, cx);
             let agent_diff_toolbar = cx.new(AgentDiffToolbar::new);
             toolbar.add_item(agent_diff_toolbar, window, cx);
             let basedpyright_banner = cx.new(|cx| BasedPyrightBanner::new(workspace, cx));

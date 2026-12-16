@@ -4,11 +4,11 @@ use crate::{
 };
 use anyhow::{Context as _, Result};
 use buffer_diff::DiffHunkSecondaryStatus;
+// [zed-webstorm] DiffStyleControls и GoToHunk/GoToPreviousHunk больше не нужны:
+// кнопки переехали в diff_navigation::DiffNavigationToolbar
 use editor::{
-    DefaultDiffHunkRenderer, DiffHunkRenderer, DiffStyleControls, Direction, Editor, EditorEvent,
-    EditorSettings, SplittableEditor, ToggleSplitDiff,
-    actions::{GoToHunk, GoToPreviousHunk},
-    file_status_label_color,
+    DefaultDiffHunkRenderer, DiffHunkRenderer, Direction, Editor, EditorEvent, EditorSettings,
+    SplittableEditor, ToggleSplitDiff, file_status_label_color,
 };
 use git::{
     Commit, Restore, StageAndNext, StageFile, ToggleStaged, UnstageAndNext, UnstageFile,
@@ -917,7 +917,8 @@ impl Render for SoloDiffStyleToolbar {
             return Empty.into_any_element();
         };
 
-        let (editor_entity, showing_full_file, status) = {
+        // [zed-webstorm] редактор больше не нужен: DiffStyleControls в общем тулбаре
+        let (_editor_entity, showing_full_file, status) = {
             let solo_diff = solo_diff.read(cx);
             (
                 solo_diff.editor.clone(),
@@ -950,7 +951,8 @@ impl Render for SoloDiffStyleToolbar {
                         this.toggle_showing_full_file(cx);
                     })),
             )
-            .child(DiffStyleControls::new(editor_entity))
+            // [zed-webstorm] переключатель split/unified переехал в общий тулбар
+            // навигации (diff_navigation::DiffNavigationToolbar)
             .child(Divider::vertical().mr_1())
             .when_some(
                 show_status_icon.then_some(status).flatten(),
@@ -1018,6 +1020,8 @@ struct SoloDiffButtonStates {
     stage: bool,
     unstage: bool,
     restore: bool,
+    // [zed-webstorm] кнопки ↑/↓ переехали в diff_navigation, поле больше не читается
+    #[allow(dead_code)]
     prev_next: bool,
     selection: bool,
     /// Which button to show, "Stage All" when `true` or "Unstage All" when
@@ -1463,36 +1467,8 @@ impl Render for SoloDiffGitToolbar {
             }))
             .child(Divider::vertical().ml_1())
             .child(diff_base_picker)
-            .child(Divider::vertical())
-            .child(
-                h_group_sm()
-                    .child(
-                        IconButton::new("up", IconName::ArrowUp)
-                            .icon_size(IconSize::Small)
-                            .disabled(!button_states.prev_next)
-                            .tooltip(Tooltip::for_action_title_in(
-                                "Go to Previous Hunk",
-                                &GoToPreviousHunk,
-                                &focus_handle,
-                            ))
-                            .on_click(cx.listener(|this, _, window, cx| {
-                                this.dispatch_action(&GoToPreviousHunk, window, cx)
-                            })),
-                    )
-                    .child(
-                        IconButton::new("down", IconName::ArrowDown)
-                            .icon_size(IconSize::Small)
-                            .disabled(!button_states.prev_next)
-                            .tooltip(Tooltip::for_action_title_in(
-                                "Go to Next Hunk",
-                                &GoToHunk,
-                                &focus_handle,
-                            ))
-                            .on_click(cx.listener(|this, _, window, cx| {
-                                this.dispatch_action(&GoToHunk, window, cx)
-                            })),
-                    ),
-            )
+            // [zed-webstorm] кнопки ↑/↓ переехали в общий тулбар навигации
+            // (diff_navigation::DiffNavigationToolbar)
             .child(Divider::vertical())
             .child(
                 h_group_sm()
@@ -1584,5 +1560,53 @@ impl Render for SoloDiffGitToolbar {
                     })),
             )
             .into_any_element()
+    }
+}
+
+/// [zed-webstorm] Доступ к состоянию solo diff для навигации в стиле WebStorm
+/// (модуль `diff_navigation`): ↑/↓ по изменениям, карандаш «Jump to Source»,
+/// переход к соседнему изменённому файлу.
+impl SoloDiffView {
+    /// [zed-webstorm] Редактор диффа (split/unified).
+    pub(crate) fn splittable_editor(&self) -> &Entity<SplittableEditor> {
+        &self.editor
+    }
+
+    /// [zed-webstorm] Репозиторий, к которому относится файл.
+    pub(crate) fn repository_entity(&self) -> &Entity<Repository> {
+        &self.repository
+    }
+
+    /// [zed-webstorm] Путь файла относительно корня репозитория.
+    pub(crate) fn repo_path(&self) -> &RepoPath {
+        &self.repo_path
+    }
+
+    /// [zed-webstorm] С чем сравнивается файл (HEAD, индекс, staged).
+    pub(crate) fn diff_base(&self) -> &DiffBase {
+        &self.diff_base
+    }
+
+    /// [zed-webstorm] Рабочее пространство, в котором открыт дифф.
+    pub(crate) fn workspace_handle(&self) -> &WeakEntity<Workspace> {
+        &self.workspace
+    }
+
+    /// [zed-webstorm] Рабочий файл (буфер worktree) и буфер, который показан
+    /// в диффе. Для staged это разные буферы: показан индекс.
+    pub(crate) fn working_and_display_buffers(&self) -> (&Entity<Buffer>, &Entity<Buffer>) {
+        (
+            &self.loaded_diff_buffer.main_buffer,
+            &self.loaded_diff_buffer.display_buffer,
+        )
+    }
+
+    /// [zed-webstorm] Путь рабочего файла в проекте (работает и для удалённых проектов).
+    pub(crate) fn working_project_path(&self, cx: &App) -> Option<ProjectPath> {
+        Self::buffer_project_path(&self.loaded_diff_buffer.main_buffer, cx).or_else(|| {
+            self.repository
+                .read(cx)
+                .repo_path_to_project_path(&self.repo_path, cx)
+        })
     }
 }

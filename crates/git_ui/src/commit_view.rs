@@ -1670,6 +1670,21 @@ impl ToolbarItemView for CommitViewToolbar {
     }
 }
 
+/// [zed-webstorm] Доступ к состоянию commit view для навигации в стиле WebStorm
+/// (модуль `diff_navigation`): ↑/↓ по изменениям, переход между файлами коммита,
+/// карандаш «Jump to Source».
+impl CommitView {
+    /// [zed-webstorm] Редактор диффа коммита (split/unified).
+    pub(crate) fn splittable_editor(&self) -> &Entity<SplittableEditor> {
+        &self.editor
+    }
+
+    /// [zed-webstorm] Рабочее пространство, в котором открыт коммит.
+    pub(crate) fn workspace_handle(&self) -> &WeakEntity<Workspace> {
+        &self.workspace
+    }
+}
+
 fn stash_matches_index(sha: &str, stash_index: usize, repo: &Repository) -> bool {
     repo.stash_entries
         .entries
