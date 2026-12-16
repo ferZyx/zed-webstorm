@@ -31,6 +31,17 @@ impl RunToolbar {
         if let Some(inventory) = project.read(cx).task_store().read(cx).task_inventory().cloned() {
             subscriptions.push(cx.observe(&inventory, |this, _, cx| this.refresh(cx)));
         }
+        // Inventory задач не оповещает подписчиков, когда подгружает `.zed/tasks.json`
+        // (обновляется без cx.notify), поэтому дополнительно перечитываем список
+        // при изменениях файлов проекта и при добавлении worktree.
+        subscriptions.push(cx.subscribe(&project, |this, _, event, cx| {
+            if matches!(
+                event,
+                project::Event::WorktreeAdded(_) | project::Event::WorktreeUpdatedEntries(..)
+            ) {
+                this.refresh(cx);
+            }
+        }));
         let mut this = Self {
             workspace: workspace.weak_handle(),
             project,
@@ -39,6 +50,25 @@ impl RunToolbar {
             _subscriptions: subscriptions,
         };
         this.refresh(cx);
+        // Задачи грузятся асинхронно после открытия проекта: пока список пуст,
+        // перечитываем его несколько раз в первые секунды.
+        cx.spawn(async move |this, cx| {
+            for _ in 0..20 {
+                cx.background_executor()
+                    .timer(std::time::Duration::from_secs(2))
+                    .await;
+                let is_empty = this
+                    .update(cx, |this, cx| {
+                        this.refresh(cx);
+                        this.labels.is_empty()
+                    })
+                    .unwrap_or(false);
+                if !is_empty {
+                    break;
+                }
+            }
+        })
+        .detach();
         this
     }
 
