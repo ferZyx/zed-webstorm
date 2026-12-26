@@ -10,7 +10,7 @@ metadata:
 
 ## Хранилище и индекс
 
-- Одно хранилище — `.serena/memories/*.md` в корне форка, лежит в git. Читают и пишут Claude Code (`read_memory`/`write_memory` сервера `zed-serena-mcp` или `Read`/`Write` по пути), Codex и другие харнессы — одни и те же файлы.
+- Одно хранилище — `.serena/memories/*.md` в корне форка, лежит в git. Читают и пишут Claude Code (`Read`/`Write` по пути), Codex и другие харнессы — одни и те же файлы.
 - Индекс — `MEMORY.md`: строка `[имя](имя.md) — крючок`, крючок ≤ 90 символов, без пересказа содержания. Заводя память, строку в индекс добавить в том же ходе; перед добавлением `rg -n '<имя>' .serena/memories/MEMORY.md` — дублей не заводить.
 - Frontmatter: `name`, `description` (по нему память выбирают, не открывая), `metadata.type` = `project` | `reference` | `feedback`. Тип `user` (записи о самом человеке) в общее хранилище не кладётся — личное живёт в личном `~/.claude/CLAUDE.md`.
 

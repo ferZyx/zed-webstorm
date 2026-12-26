@@ -27,4 +27,4 @@ Zed, который выглядит и ведёт себя как WebStorm (Jet
 - **Новый код — в новых файлах**, в upstream-файлах только точки подключения: чем меньше дифф в upstream-файлах, тем дешевле перенос на новый тег.
 - **Upstream-часть `AGENTS.md` не редактируется.** Правила форка — в `AGENTS.zed-webstorm.md`; в `AGENTS.md` только блок-ссылка в начале. `CLAUDE.md`, `GEMINI.md`, `QWEN.md` — симлинки на `AGENTS.md`.
 
-Связанные: [[fork-planned-changes]], [[upstream-rebase-process]], [[serena-setup]], [[memory-writing-rules]].
+Связанные: [[fork-planned-changes]], [[upstream-rebase-process]], [[memory-writing-rules]].
