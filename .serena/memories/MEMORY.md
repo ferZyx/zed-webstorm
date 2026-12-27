@@ -10,6 +10,7 @@
 
 ## Справка
 
+- [build-and-install](build-and-install.md) — время сборки с нуля, размер target/, установка в .app
 - [github-push-ssh](github-push-ssh.md) — push только по SSH: HTTPS через gh отклоняется из-за workflows
 
 ## Feedback
