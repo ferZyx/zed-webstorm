@@ -14092,3 +14092,62 @@ fn entry_row_bounds(panel: &ProjectPanel, entry_id: ProjectEntryId) -> Bounds<Pi
         size(viewport.size.width, row_height),
     )
 }
+
+/// [zed-webstorm] Кнопка-прицел «Select Opened File» раскрывает папки до файла активной
+/// вкладки и фокусирует панель, не обращаясь к workspace во время его обновления.
+#[gpui::test]
+async fn test_select_opened_file(cx: &mut gpui::TestAppContext) {
+    init_test_with_editor(cx);
+    let fs = FakeFs::new(cx.executor());
+    fs.insert_tree("/root", json!({ "src": { "main.rs": "" } }))
+        .await;
+
+    let project = Project::test(fs, ["/root".as_ref()], cx).await;
+    let window = cx.add_window(|window, cx| MultiWorkspace::test_new(project.clone(), window, cx));
+    let workspace = window
+        .read_with(cx, |multi_workspace, _| multi_workspace.workspace().clone())
+        .unwrap();
+    let cx = &mut VisualTestContext::from_window(window.into(), cx);
+    let panel = workspace.update_in(cx, |workspace, window, cx| {
+        let panel = ProjectPanel::new(workspace, window, cx);
+        workspace.add_panel(panel.clone(), window, cx);
+        panel
+    });
+    cx.run_until_parked();
+
+    let worktree_id = project.read_with(cx, |project, cx| {
+        project.worktrees(cx).next().unwrap().read(cx).id()
+    });
+    workspace
+        .update_in(cx, |workspace, window, cx| {
+            let project_path = ProjectPath {
+                worktree_id,
+                path: rel_path("src/main.rs").into(),
+            };
+            workspace.open_path(project_path, None, true, window, cx)
+        })
+        .await
+        .unwrap();
+    cx.run_until_parked();
+
+    // Сворачиваем дерево: открытие вкладки уже могло раскрыть папку само (auto_reveal_entries).
+    panel.update_in(cx, |panel, window, cx| {
+        panel.collapse_all_entries(&CollapseAllEntries, window, cx)
+    });
+    cx.run_until_parked();
+
+    cx.dispatch_action(crate::project_panel_header::SelectOpenedFile);
+    cx.run_until_parked();
+
+    assert_eq!(
+        visible_entries_as_strings(&panel, 0..10, cx),
+        &[
+            "v root",
+            "    v src",
+            "          main.rs  <== selected  <== marked",
+        ]
+    );
+    panel.update_in(cx, |panel, window, cx| {
+        assert!(panel.focus_handle(cx).is_focused(window));
+    });
+}

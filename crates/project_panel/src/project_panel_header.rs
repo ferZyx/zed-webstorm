@@ -32,8 +32,12 @@ pub(crate) fn register(workspace: &mut Workspace) {
         let Some(panel) = workspace.focus_panel::<ProjectPanel>(window, cx) else {
             return;
         };
-        panel.update(cx, |panel, cx| {
-            panel.select_opened_file(&project_path, window, cx);
+        // Откладываем до конца текущего обновления: `reveal_entry` читает workspace,
+        // а он здесь уже обновляется — повторный доступ к нему роняет приложение.
+        panel.update(cx, |_, cx| {
+            cx.defer_in(window, move |panel, window, cx| {
+                panel.select_opened_file(&project_path, window, cx);
+            });
         });
     });
 }

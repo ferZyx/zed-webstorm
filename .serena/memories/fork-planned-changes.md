@@ -75,6 +75,7 @@ metadata:
 
 Над деревом строка «Project» с кнопками: прицел (`project_panel::SelectOpenedFile` — показать файл активной вкладки), Expand All, Collapse All. Код: `crates/project_panel/src/project_panel_header.rs`, подключение в `project_panel.rs` (обёртка результата `render`).
 
+- Обработчик `SelectOpenedFile` вызывает `reveal_entry` через `defer_in` панели: `reveal_entry` читает workspace, а внутри `register_action` он уже обновляется, прямой вызов роняет приложение. Тест — `project_panel_tests.rs#test_select_opened_file`.
 - Иконки Expand All / Collapse All — `ChevronUpDown` / `ChevronDownUp` (шевроны врозь / внутрь, как в WebStorm); те же иконки в тулбаре вкладки Commit (`git_panel/webstorm.rs`).
 - Шевроны ▸/▾ у папок: `folder_indicator: "both"` у `project_panel` и `git_panel` в `assets/settings/default.json` (upstream — `"icon"`, без шевронов). Outline panel не трогали.
 
