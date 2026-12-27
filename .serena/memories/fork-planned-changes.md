@@ -79,6 +79,10 @@ metadata:
 - Иконки Expand All / Collapse All — `ChevronUpDown` / `ChevronDownUp` (шевроны врозь / внутрь, как в WebStorm); те же иконки в тулбаре вкладки Commit (`git_panel/webstorm.rs`).
 - Шевроны ▸/▾ у папок: `folder_indicator: "both"` у `project_panel` и `git_panel` в `assets/settings/default.json` (upstream — `"icon"`, без шевронов). Outline panel не трогали.
 
+### Типы файлов для macOS — коммит `feat(zed): типы файлов…`
+
+`crates/zed/resources/info/DocumentTypes.plist`: отдельная запись «Zed WebStorm Text Document» с 38 расширениями (`conf`, `env`, `jsonc`, `kt`, `yml` и др.), которых нет в списке upstream. `LSHandlerRank` = `Alternate`: форк виден в «Открыть в программе», но чужие типы не перехватывает. В установленный `.app` список вносится при установке — [[build-and-install]].
+
 ### Вкладка Commit без History — коммит `feat(git_ui): вкладка Commit как в WebStorm…`
 
 Настройка `git_panel.show_history_tab` (в форке `false`), `entry_primary_click_action: "file_diff"` (правка в `assets/settings/default.json`). Клик по файлу — solo diff в превью-вкладке, двойной — постоянная вкладка. Тулбар Refresh / Rollback… / Expand All / Collapse All. Логика — `crates/git_ui/src/git_panel/webstorm.rs`.

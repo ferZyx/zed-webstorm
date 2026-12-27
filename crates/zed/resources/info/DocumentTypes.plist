@@ -60,4 +60,56 @@
             <string>txt</string>
         </array>
     </dict>
+    <!-- [zed-webstorm] расширения, которых нет в списке upstream: без них macOS не даёт назначить форк программой для этих файлов; Alternate — чтобы не перехватывать чужие типы -->
+    <dict>
+        <key>CFBundleTypeIconFile</key>
+        <string>Document</string>
+        <key>CFBundleTypeName</key>
+        <string>Zed WebStorm Text Document</string>
+        <key>CFBundleTypeRole</key>
+        <string>Editor</string>
+        <key>LSHandlerRank</key>
+        <string>Alternate</string>
+        <key>CFBundleTypeExtensions</key>
+        <array>
+            <string>conf</string>
+            <string>env</string>
+            <string>jsonc</string>
+            <string>json5</string>
+            <string>mdx</string>
+            <string>kt</string>
+            <string>kts</string>
+            <string>svelte</string>
+            <string>astro</string>
+            <string>graphql</string>
+            <string>gql</string>
+            <string>prisma</string>
+            <string>proto</string>
+            <string>tf</string>
+            <string>nix</string>
+            <string>fish</string>
+            <string>cjs</string>
+            <string>mts</string>
+            <string>cts</string>
+            <string>java</string>
+            <string>lock</string>
+            <string>lua</string>
+            <string>vue</string>
+            <string>scss</string>
+            <string>sass</string>
+            <string>less</string>
+            <string>sql</string>
+            <string>yml</string>
+            <string>yaml</string>
+            <string>sh</string>
+            <string>zsh</string>
+            <string>bash</string>
+            <string>ini</string>
+            <string>php</string>
+            <string>diff</string>
+            <string>patch</string>
+            <string>editorconfig</string>
+            <string>gitignore</string>
+        </array>
+    </dict>
 </array>
